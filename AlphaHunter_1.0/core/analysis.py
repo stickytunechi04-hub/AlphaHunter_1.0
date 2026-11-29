@@ -5,86 +5,116 @@ NORMALIZATION ENGINE
 ==========================================
 """
 
+from core.utils import to_float, to_int, as_dict, as_list
+
 
 def normalize_pair(pair):
 
-    base = pair.get("baseToken", {})
+    base = as_dict(pair.get("baseToken"))
 
-    liquidity = pair.get("liquidity", {})
+    liquidity = as_dict(pair.get("liquidity"))
 
-    volume = pair.get("volume", {})
+    volume = as_dict(pair.get("volume"))
 
-    price_change = pair.get("priceChange", {})
+    price_change = as_dict(pair.get("priceChange"))
 
-    txns = pair.get("txns", {})
+    txns = as_dict(pair.get("txns"))
 
-    m5 = txns.get("m5", {})
+    m5 = as_dict(txns.get("m5"))
 
-    h1 = txns.get("h1", {})
+    h1 = as_dict(txns.get("h1"))
 
-    boosts = pair.get("boosts", {})
+    boosts = as_dict(pair.get("boosts"))
 
-    info = pair.get("info", {})
+    info = as_dict(pair.get("info"))
 
-    websites = info.get("websites", [])
+    websites = as_list(info.get("websites"))
 
-    socials = info.get("socials", [])
+    socials = as_list(info.get("socials"))
 
     website = ""
     twitter = ""
     telegram = ""
 
-    if websites:
-        website = websites[0].get("url", "")
+    if websites and isinstance(websites[0], dict):
+        website = websites[0].get("url", "") or ""
 
     for social in socials:
 
+        if not isinstance(social, dict):
+            continue
+
         if social.get("type") == "twitter":
-            twitter = social.get("url", "")
+            twitter = social.get("url", "") or ""
 
         elif social.get("type") == "telegram":
-            telegram = social.get("url", "")
+            telegram = social.get("url", "") or ""
 
     return {
 
         # Identity
-        "address": base.get("address", ""),
-        "symbol": base.get("symbol", ""),
-        "name": base.get("name", ""),
+        "address": base.get("address", "") or "",
+        "symbol": base.get("symbol", "") or "",
+        "name": base.get("name", "") or "",
+        "chain": pair.get("chainId", "") or "",
+        "dex": pair.get("dexId", "") or "",
 
         # Price
-        "price": float(pair.get("priceUsd") or 0),
+        "price": to_float(pair.get("priceUsd")),
 
         # Market
-        "liquidity": liquidity.get("usd", 0),
-        "volume": volume.get("h24", 0),
-        "fdv": pair.get("fdv", 0),
-        "market_cap": pair.get("marketCap", 0),
+        "liquidity": to_float(liquidity.get("usd")),
+        "volume": to_float(volume.get("h24")),
+        "fdv": to_float(pair.get("fdv")),
+        "market_cap": to_float(pair.get("marketCap")),
 
         # Age
-        "pair_created": pair.get("pairCreatedAt", 0),
+        "pair_created": to_int(pair.get("pairCreatedAt")),
 
         # Price movement
-        "price_change_5m": price_change.get("m5", 0),
-        "price_change_1h": price_change.get("h1", 0),
-        "price_change_24h": price_change.get("h24", 0),
+        "price_change_5m": to_float(price_change.get("m5")),
+        "price_change_1h": to_float(price_change.get("h1")),
+        "price_change_24h": to_float(price_change.get("h24")),
 
         # Transactions
-        "buys_5m": m5.get("buys", 0),
-        "sells_5m": m5.get("sells", 0),
+        "buys_5m": to_int(m5.get("buys")),
+        "sells_5m": to_int(m5.get("sells")),
 
-        "buys_1h": h1.get("buys", 0),
-        "sells_1h": h1.get("sells", 0),
+        "buys_1h": to_int(h1.get("buys")),
+        "sells_1h": to_int(h1.get("sells")),
 
         # Dex boosts
-        "boosts": boosts.get("active", 0),
+        "boosts": to_int(boosts.get("active")),
 
         # Narrative Intelligence
         "website": website,
         "twitter": twitter,
         "telegram": telegram,
-        "image": info.get("imageUrl", ""),
+        "image": info.get("imageUrl", "") or "",
 
         # Link
-        "url": pair.get("url", "")
+        "url": pair.get("url", "") or ""
     }
+
+
+def best_pairs(coins):
+    """
+    A token can trade in many pools. Keep only the deepest
+    (highest liquidity) pool per token address.
+    """
+
+    best = {}
+
+    for coin in coins:
+
+        address = coin.get("address")
+
+        if not address:
+            continue
+
+        current = best.get(address)
+
+        if current is None or coin["liquidity"] > current["liquidity"]:
+            best[address] = coin
+
+    return list(best.values())

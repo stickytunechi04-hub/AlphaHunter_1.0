@@ -1,12 +1,14 @@
 """
 ==========================================
-ALPHA HUNTER SCANNER v2
+ALPHA HUNTER SCANNER v3
 ==========================================
 """
 
 from api.api_manager import fetch_pairs
 
-from core.analysis import normalize_pair
+from config import TOP_RESULTS
+
+from core.analysis import normalize_pair, best_pairs
 from core.filters import QualityFilter
 from core.scoring import HunterScore
 from core.engine import DecisionEngine
@@ -17,78 +19,90 @@ from modules.risk import RiskEngine
 from modules.whale import WhaleEngine
 from modules.smart_money import SmartMoneyEngine
 from modules.narrative import NarrativeEngine
+from modules.conviction import ConvictionEngine
 
 
 class Scanner:
 
-    def download(self):
+    def __init__(self, verbose=False):
 
-        print("\n==================================================")
-        print("🚀 AlphaHunter v1.0.0")
-        print("==================================================")
+        self.verbose = verbose
+
+        self.filter_engine = QualityFilter()
+
+        self.hunter = HunterScore()
+        self.momentum = MomentumEngine()
+        self.whale = WhaleEngine()
+        self.smart = SmartMoneyEngine()
+        self.narrative = NarrativeEngine()
+        self.risk = RiskEngine()
+        self.conviction = ConvictionEngine()
+
+        self.decision = DecisionEngine()
+        self.ranking = RankingEngine()
+
+    ####################################
+    # Live scan
+    ####################################
+
+    def download(self):
 
         print("\nDownloading market data...")
 
         pairs = fetch_pairs()
 
-        print(f"Downloaded {len(pairs)} market pairs")
+        coins = self.analyze(pairs)
 
-        print("\nFiltering market...\n")
+        self.report(coins)
 
-        filter_engine = QualityFilter()
+        return coins
 
-        hunter = HunterScore()
-        momentum = MomentumEngine()
-        whale = WhaleEngine()
-        smart = SmartMoneyEngine()
-        narrative = NarrativeEngine()
-        risk = RiskEngine()
+    ####################################
+    # Analysis pipeline (no network)
+    ####################################
 
-        decision = DecisionEngine()
-        ranking = RankingEngine()
+    def analyze(self, pairs):
 
-        coins = []
-        seen = set()
+        ####################################
+        # Normalize + keep deepest pool per token
+        ####################################
 
-        for pair in pairs:
+        coins = best_pairs(normalize_pair(pair) for pair in pairs)
 
-            coin = normalize_pair(pair)
+        print(f"Unique tokens: {len(coins)}")
 
-            ####################################
-            # Remove duplicates
-            ####################################
+        qualified = []
+        rejected = 0
 
-            address = coin.get("address", "")
-
-            if address in seen:
-                continue
-
-            seen.add(address)
+        for coin in coins:
 
             ####################################
             # Filter
             ####################################
 
-            passed, reasons = filter_engine.check(coin)
+            passed, reasons = self.filter_engine.check(coin)
 
             if not passed:
+                rejected += 1
                 continue
 
             ####################################
             # Intelligence Engines
             ####################################
 
-            coin["hunter_score"] = hunter.calculate(coin)
+            coin["hunter_score"] = self.hunter.calculate(coin)
 
-            coin["momentum_score"] = momentum.score(coin)
+            coin["momentum_score"] = self.momentum.score(coin)
 
-            coin["whale_score"] = whale.score(coin)
+            coin["whale_score"] = self.whale.score(coin)
 
-            coin["smart_money_score"] = smart.score(coin)
+            coin["smart_money_score"] = self.smart.score(coin)
 
-            coin["narrative_score"] = narrative.score(coin)
+            coin["narrative_score"] = self.narrative.score(coin)
 
-            coin["risk_score"] = risk.score(coin)
+            coin["risk_score"] = self.risk.score(coin)
+
+            coin["conviction_score"] = self.conviction.score(coin)
 
             ####################################
             # Future Engines
@@ -96,19 +110,13 @@ class Scanner:
 
             coin["wallet_score"] = 0
 
-            coin["conviction_score"] = 0
-
             ####################################
             # Final Decision
             ####################################
 
-            coin = decision.evaluate(coin)
+            coin = self.decision.evaluate(coin)
 
-            ####################################
-            # Print first enriched coin
-            ####################################
-
-            if len(coins) == 0:
+            if self.verbose and not qualified:
 
                 print("=" * 60)
                 print("FIRST ENRICHED COIN")
@@ -120,27 +128,32 @@ class Scanner:
 
                 print()
 
-            coins.append(coin)
+            qualified.append(coin)
 
-        ####################################
-        # Rank
-        ####################################
+        print(f"Rejected {rejected} coins by quality filter")
 
-        coins = ranking.rank(coins)
+        return self.ranking.rank(qualified)
+
+    ####################################
+    # Report
+    ####################################
+
+    def report(self, coins, top=TOP_RESULTS):
 
         print(f"Qualified {len(coins)} coins")
 
         print()
 
-        print("=" * 170)
+        print("=" * 180)
         print("TOP OPPORTUNITIES")
-        print("=" * 170)
+        print("=" * 180)
 
-        for i, coin in enumerate(coins[:10], start=1):
+        for i, coin in enumerate(coins[:top], start=1):
 
             print(
                 f"{i:>2}. "
-                f"{coin['symbol']:<12}"
+                f"{coin['symbol'][:12]:<12}"
+                f" {coin['chain'][:8]:<8}"
                 f" Grade:{coin['grade']:<2}"
                 f" Score:{coin['final_score']:>3}"
                 f" Conf:{coin['confidence']:>3}%"
@@ -149,9 +162,10 @@ class Scanner:
                 f" Whale:{coin['whale_score']:>3}"
                 f" Smart:{coin['smart_money_score']:>3}"
                 f" Narrative:{coin['narrative_score']:>3}"
+                f" Conviction:{coin['conviction_score']:>3}"
                 f" Risk:{coin['risk_score']:>3}"
-                f" Price:${coin['price']}"
+                f" {coin['verdict']}"
             )
 
         print()
-        print("=" * 170)
+        print("=" * 180)

@@ -6,6 +6,8 @@ AlphaHunter DexScreener API
 
 import requests
 
+from config import REQUEST_TIMEOUT
+
 DISCOVERY_URL = "https://api.dexscreener.com/token-profiles/latest/v1"
 MARKET_URL = "https://api.dexscreener.com/latest/dex/tokens/{}"
 
@@ -14,7 +16,7 @@ def latest_profiles():
 
     print("Loading DexScreener...")
 
-    response = requests.get(DISCOVERY_URL, timeout=15)
+    response = requests.get(DISCOVERY_URL, timeout=REQUEST_TIMEOUT)
 
     response.raise_for_status()
 
@@ -25,14 +27,21 @@ def latest_profiles():
     return profiles
 
 
-def market_data(token_address):
+def market_data(token_addresses):
+    """
+    Fetch pairs for one address or a list of addresses.
+    DexScreener accepts up to 30 comma-separated addresses per call.
+    """
 
-    url = MARKET_URL.format(token_address)
+    if isinstance(token_addresses, (list, tuple)):
+        token_addresses = ",".join(token_addresses)
 
-    response = requests.get(url, timeout=15)
+    url = MARKET_URL.format(token_addresses)
+
+    response = requests.get(url, timeout=REQUEST_TIMEOUT)
 
     response.raise_for_status()
 
     data = response.json()
 
-    return data.get("pairs", [])
+    return data.get("pairs") or []

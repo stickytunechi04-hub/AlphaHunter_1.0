@@ -1,7 +1,7 @@
 """
 ==========================================
 ALPHA HUNTER
-DECISION ENGINE v3
+DECISION ENGINE v4
 ==========================================
 """
 
@@ -20,6 +20,7 @@ class DecisionEngine:
             + (coin["whale_score"] * 0.30)
             + (coin["smart_money_score"] * 0.30)
             + (coin["narrative_score"] * 0.30)
+            + (coin.get("conviction_score", 0) * 0.10)
             - (coin["risk_score"] * 0.50)
         )
 
@@ -37,7 +38,8 @@ class DecisionEngine:
             (
                 final
                 + coin["hunter_score"]
-            ) / 2
+                + coin.get("conviction_score", 0)
+            ) / 3
         )
 
         confidence = max(0, min(confidence, 100))

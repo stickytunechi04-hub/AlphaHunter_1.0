@@ -1,0 +1,280 @@
+{
+ "pairs": [
+  {
+   "chainId": "solana",
+   "dexId": "raydium",
+   "url": "https://dexscreener.com/solana/A1",
+   "baseToken": {
+    "address": "A1",
+    "symbol": "GEM",
+    "name": "Gem"
+   },
+   "priceUsd": "0.00123",
+   "liquidity": {
+    "usd": 120000
+   },
+   "volume": {
+    "h24": 900000
+   },
+   "fdv": 200000,
+   "marketCap": 200000,
+   "pairCreatedAt": 1795925512902,
+   "priceChange": {
+    "m5": 12,
+    "h1": 60,
+    "h24": 120
+   },
+   "txns": {
+    "m5": {
+     "buys": 80,
+     "sells": 20
+    },
+    "h1": {
+     "buys": 900,
+     "sells": 200
+    }
+   },
+   "boosts": {
+    "active": 2
+   },
+   "info": {
+    "imageUrl": "https://x/img.png",
+    "websites": [
+     {
+      "url": "https://site"
+     }
+    ],
+    "socials": [
+     {
+      "type": "twitter",
+      "url": "https://x.com/a"
+     },
+     {
+      "type": "telegram",
+      "url": "https://t.me/a"
+     }
+    ]
+   }
+  },
+  {
+   "chainId": "solana",
+   "dexId": "raydium",
+   "url": "https://dexscreener.com/solana/A1",
+   "baseToken": {
+    "address": "A1",
+    "symbol": "GEM",
+    "name": "Gem"
+   },
+   "priceUsd": "0.00123",
+   "liquidity": {
+    "usd": 15000
+   },
+   "volume": {
+    "h24": 40000
+   },
+   "fdv": 200000,
+   "marketCap": 200000,
+   "pairCreatedAt": 1795925512902,
+   "priceChange": {
+    "m5": 5,
+    "h1": 10,
+    "h24": 20
+   },
+   "txns": {
+    "m5": {
+     "buys": 5,
+     "sells": 4
+    },
+    "h1": {
+     "buys": 50,
+     "sells": 40
+    }
+   },
+   "boosts": {
+    "active": 0
+   },
+   "info": {
+    "imageUrl": "https://x/img.png",
+    "websites": [
+     {
+      "url": "https://site"
+     }
+    ],
+    "socials": [
+     {
+      "type": "twitter",
+      "url": "https://x.com/a"
+     },
+     {
+      "type": "telegram",
+      "url": "https://t.me/a"
+     }
+    ]
+   }
+  },
+  {
+   "chainId": "solana",
+   "dexId": "raydium",
+   "url": "https://dexscreener.com/solana/B2",
+   "baseToken": {
+    "address": "B2",
+    "symbol": "PUMP",
+    "name": "Pump"
+   },
+   "priceUsd": "0.00123",
+   "liquidity": {
+    "usd": 30000
+   },
+   "volume": {
+    "h24": 300000
+   },
+   "fdv": 800000,
+   "marketCap": 800000,
+   "pairCreatedAt": 1795864312902,
+   "priceChange": {
+    "m5": 150,
+    "h1": 120,
+    "h24": 240
+   },
+   "txns": {
+    "m5": {
+     "buys": 30,
+     "sells": 60
+    },
+    "h1": {
+     "buys": 300,
+     "sells": 400
+    }
+   },
+   "boosts": {
+    "active": 0
+   },
+   "info": {
+    "imageUrl": "https://x/img.png",
+    "websites": [
+     {
+      "url": "https://site"
+     }
+    ],
+    "socials": [
+     {
+      "type": "twitter",
+      "url": "https://x.com/a"
+     },
+     {
+      "type": "telegram",
+      "url": "https://t.me/a"
+     }
+    ]
+   }
+  },
+  {
+   "chainId": "solana",
+   "dexId": "raydium",
+   "url": "https://dexscreener.com/solana/C3",
+   "baseToken": {
+    "address": "C3",
+    "symbol": "SLOW",
+    "name": "Slow"
+   },
+   "priceUsd": "0.00123",
+   "liquidity": {
+    "usd": 600000
+   },
+   "volume": {
+    "h24": 2000000
+   },
+   "fdv": 4000000,
+   "marketCap": 4000000,
+   "pairCreatedAt": 1794136312902,
+   "priceChange": {
+    "m5": 0.5,
+    "h1": 1,
+    "h24": 2
+   },
+   "txns": {
+    "m5": {
+     "buys": 20,
+     "sells": 22
+    },
+    "h1": {
+     "buys": 300,
+     "sells": 310
+    }
+   },
+   "boosts": {
+    "active": 0
+   },
+   "info": null
+  },
+  {
+   "chainId": "solana",
+   "dexId": "raydium",
+   "url": "https://dexscreener.com/solana/D4",
+   "baseToken": {
+    "address": "D4",
+    "symbol": "DUST",
+    "name": "Dust"
+   },
+   "priceUsd": "0.00123",
+   "liquidity": {
+    "usd": 2000
+   },
+   "volume": {
+    "h24": 1000
+   },
+   "fdv": 5000,
+   "marketCap": 5000,
+   "pairCreatedAt": 1795932712902,
+   "priceChange": {
+    "m5": 0,
+    "h1": 0,
+    "h24": 0
+   },
+   "txns": {
+    "m5": {
+     "buys": 1,
+     "sells": 1
+    },
+    "h1": {
+     "buys": 2,
+     "sells": 2
+    }
+   },
+   "boosts": {
+    "active": 0
+   },
+   "info": {
+    "imageUrl": "https://x/img.png",
+    "websites": [
+     {
+      "url": "https://site"
+     }
+    ],
+    "socials": [
+     {
+      "type": "twitter",
+      "url": "https://x.com/a"
+     },
+     {
+      "type": "telegram",
+      "url": "https://t.me/a"
+     }
+    ]
+   }
+  },
+  {
+   "chainId": "base",
+   "baseToken": {
+    "address": "E5",
+    "symbol": "NULLS"
+   },
+   "liquidity": null,
+   "volume": null,
+   "fdv": null,
+   "priceUsd": null,
+   "txns": null,
+   "info": null
+  }
+ ]
+}
