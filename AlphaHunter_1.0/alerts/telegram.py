@@ -9,6 +9,7 @@ Reads credentials from environment variables (or a .env file):
 """
 
 import os
+import time
 
 import requests
 
@@ -22,6 +23,8 @@ API_URL = "https://api.telegram.org/bot{}/sendMessage"
 
 
 class TelegramNotifier:
+
+    ATTEMPTS = 3
 
     def __init__(self, token=None, chat_id=None):
 
@@ -40,25 +43,43 @@ class TelegramNotifier:
                 "Telegram not configured: set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID"
             )
 
-        try:
-            response = requests.post(
-                API_URL.format(self.token),
-                data={
-                    "chat_id": self.chat_id,
-                    "text": text,
-                    "parse_mode": "HTML",
-                    "disable_web_page_preview": True,
-                },
-                timeout=10,
-            )
+        payload = {
+            "chat_id": self.chat_id,
+            "text": text,
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
+        }
 
-        except requests.RequestException as error:
-            print(f"❌ Telegram connection error: {error}")
-            return False
+        for attempt in range(1, self.ATTEMPTS + 1):
 
-        if response.status_code != 200:
-            print(f"❌ Telegram error {response.status_code}: {response.text[:200]}")
-            return False
+            try:
+                response = requests.post(
+                    API_URL.format(self.token),
+                    data=payload,
+                    timeout=(10, 30),       # (connect, read) seconds
+                )
+
+            except requests.RequestException as error:
+                print(f"⚠ Telegram attempt {attempt}/{self.ATTEMPTS} failed: "
+                      f"{error.__class__.__name__}")
+                if attempt < self.ATTEMPTS:
+                    time.sleep(2 * attempt)
+                continue
+
+            if response.status_code == 429:          # rate limited by Telegram
+                wait = response.json().get("parameters", {}).get("retry_after", 5)
+                print(f"⚠ Telegram rate limit, waiting {wait}s")
+                time.sleep(wait)
+                continue
+
+            if response.status_code != 200:
+                print(f"❌ Telegram error {response.status_code}: {response.text[:200]}")
+                return False
+
+            return True
+
+        print("❌ Telegram unreachable after retries (slow connection or blocked)")
+        return False
 
         return True
 
