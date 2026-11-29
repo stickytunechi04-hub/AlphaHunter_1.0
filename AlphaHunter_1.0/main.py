@@ -17,6 +17,8 @@ import json
 import time
 from datetime import datetime
 
+import requests
+
 from config import APP_NAME, VERSION, SCAN_INTERVAL, ALERT_MIN_SCORE
 from core.scanner import Scanner
 
@@ -135,7 +137,14 @@ def main():
             print("\n👋 Live watch stopped.")
         return
 
-    scanner.download()
+    try:
+        scanner.download()
+
+    except requests.ConnectionError as error:
+        print(f"\n❌ Cannot reach DexScreener: {error.__class__.__name__}")
+        print("   Check your internet connection. If the browser can't open")
+        print("   https://api.dexscreener.com either, try DNS 1.1.1.1 / 8.8.8.8 or a VPN.")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
