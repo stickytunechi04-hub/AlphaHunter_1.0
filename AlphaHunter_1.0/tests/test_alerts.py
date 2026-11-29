@@ -50,6 +50,12 @@ class TestAlertManager(unittest.TestCase):
         coins = [coin(addr=str(i)) for i in range(ALERT_MAX_PER_SCAN + 3)]
         self.assertEqual(len(self.m.process(coins, now=1)), ALERT_MAX_PER_SCAN)
 
+    def test_modes(self):
+        c = coin(score=65, conf=45, risk=22)
+        self.assertTrue(AlertManager(self.n, state_file=None, mode="aggressive").qualifies(c))
+        self.assertFalse(AlertManager(self.n, state_file=None, mode="strict").qualifies(c))
+        self.assertTrue(AlertManager(self.n, state_file=None, mode="strict").blockers(c))
+
     def test_message_escapes_html(self):
         msg = format_alert(coin())
         self.assertIn("Gem &lt;x&gt;", msg)

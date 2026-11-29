@@ -45,7 +45,7 @@ class Scanner:
     # Live scan
     ####################################
 
-    def download(self):
+    def download(self, show_report=True):
 
         print("\nDownloading market data...")
 
@@ -53,7 +53,8 @@ class Scanner:
 
         coins = self.analyze(pairs)
 
-        self.report(coins)
+        if show_report:
+            self.report(coins)
 
         return coins
 

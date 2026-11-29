@@ -20,8 +20,9 @@ Getting the Telegram values:
 ## Run live alerts
 
 ```bash
-python main.py --watch              # scans every 60s, alerts to Telegram
+python main.py --watch              # scans every 30s, alerts to Telegram
 python main.py --watch --dry-run    # same, but prints alerts instead
+python main.py --watch --mode aggressive   # many more alerts
 python main.py --watch --interval 120
 ```
 
@@ -32,9 +33,7 @@ Keep it running 24/7 on a VPS with `nohup python main.py --watch > hunter.log 2>
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `ALERT_MIN_SCORE` | 80 | final score needed ("STRONG BUY" and above) |
-| `ALERT_MIN_CONFIDENCE` | 60 | minimum confidence |
-| `ALERT_MAX_RISK` | 15 | skip risky coins |
+| `ALERT_MODE` | balanced | `aggressive` 60/40/25, `balanced` 70/50/20, `strict` 80/60/15 (score/conf/max risk) |
 | `ALERT_RESCORE_JUMP` | 8 | re-alert when score climbs this much |
 | `ALERT_COOLDOWN` | 3600 | seconds before a token can repeat-alert |
 | `ALERT_MAX_PER_SCAN` | 5 | anti-spam cap |

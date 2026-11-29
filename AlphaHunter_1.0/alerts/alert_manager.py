@@ -18,9 +18,8 @@ import os
 import time
 
 from config import (
-    ALERT_MIN_SCORE,
-    ALERT_MIN_CONFIDENCE,
-    ALERT_MAX_RISK,
+    ALERT_MODES,
+    ALERT_MODE,
     ALERT_RESCORE_JUMP,
     ALERT_COOLDOWN,
     ALERT_MAX_PER_SCAN,
@@ -30,8 +29,13 @@ from config import (
 
 class AlertManager:
 
-    def __init__(self, notifier, state_file=ALERT_STATE_FILE):
+    def __init__(self, notifier, state_file=ALERT_STATE_FILE, mode=ALERT_MODE):
 
+        if mode not in ALERT_MODES:
+            raise ValueError(f"Unknown alert mode {mode!r}: choose {', '.join(ALERT_MODES)}")
+
+        self.mode = mode
+        self.rules = ALERT_MODES[mode]
         self.notifier = notifier
         self.state_file = state_file
         self.state = self._load()
@@ -67,14 +71,26 @@ class AlertManager:
     # Rules
     ####################################
 
-    @staticmethod
-    def qualifies(coin):
+    def blockers(self, coin):
+        """Why a coin does NOT qualify (empty list = qualifies)."""
 
-        return (
-            coin["final_score"] >= ALERT_MIN_SCORE
-            and coin["confidence"] >= ALERT_MIN_CONFIDENCE
-            and coin["risk_score"] <= ALERT_MAX_RISK
-        )
+        r = self.rules
+        out = []
+
+        if coin["final_score"] < r["score"]:
+            out.append(f"score {coin['final_score']}<{r['score']}")
+
+        if coin["confidence"] < r["confidence"]:
+            out.append(f"conf {coin['confidence']}<{r['confidence']}")
+
+        if coin["risk_score"] > r["risk"]:
+            out.append(f"risk {coin['risk_score']}>{r['risk']}")
+
+        return out
+
+    def qualifies(self, coin):
+
+        return not self.blockers(coin)
 
     def should_alert(self, coin, now=None):
 

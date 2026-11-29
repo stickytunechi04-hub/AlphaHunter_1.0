@@ -19,7 +19,7 @@ from datetime import datetime
 
 import requests
 
-from config import APP_NAME, VERSION, SCAN_INTERVAL, ALERT_MIN_SCORE
+from config import APP_NAME, VERSION, SCAN_INTERVAL, ALERT_MODE, ALERT_MODES
 from core.scanner import Scanner
 
 
@@ -42,14 +42,42 @@ def build_notifier(dry_run):
     return notifier
 
 
-def watch(scanner, notifier, interval):
+def show_candidates(manager, coins, sent, top=5):
+    """Print the best coins of this scan and why they did / didn't alert."""
+
+    sent_ids = {id(c) for c in sent}
+
+    for coin in coins[:top]:
+
+        if id(coin) in sent_ids:
+            status = "🔔 ALERTED"
+        else:
+            blockers = manager.blockers(coin)
+            status = "⏸ already alerted" if not blockers else "⛔ " + ", ".join(blockers)
+
+        print(
+            f"   {coin['symbol'][:12]:<12} {coin['chain'][:8]:<8}"
+            f" score:{coin['final_score']:>3} conf:{coin['confidence']:>3}"
+            f" risk:{coin['risk_score']:>2}  {status}"
+        )
+
+
+def watch(scanner, notifier, interval, mode):
 
     from alerts.alert_manager import AlertManager
 
-    manager = AlertManager(notifier)
+    manager = AlertManager(notifier, mode=mode)
+    rules = manager.rules
 
-    print(f"\n👁  Live watch started — every {interval}s, alerting score ≥ {ALERT_MIN_SCORE}")
+    summary = (
+        f"mode={mode}: score ≥ {rules['score']}, conf ≥ {rules['confidence']}, "
+        f"risk ≤ {rules['risk']}, every {interval}s"
+    )
+
+    print(f"\n👁  Live watch started — {summary}")
     print("   Press Ctrl+C to stop.\n")
+
+    notifier.send(f"👁 {APP_NAME} live watch started\n{summary}")
 
     scan_no = 0
     failures = 0
@@ -63,10 +91,11 @@ def watch(scanner, notifier, interval):
         print(f"\n[{stamp}] Scan #{scan_no}")
 
         try:
-            coins = scanner.download()
+            coins = scanner.download(show_report=False)
             sent = manager.process(coins)
             print(f"[{stamp}] 🔔 {len(sent)} alert(s) sent"
                   + (": " + ", ".join(c["symbol"] for c in sent) if sent else ""))
+            show_candidates(manager, coins, sent)
             failures = 0
 
         except KeyboardInterrupt:
@@ -92,6 +121,8 @@ def main():
                         help="scan continuously and send alerts")
     parser.add_argument("--interval", type=int, default=SCAN_INTERVAL,
                         help=f"seconds between scans (default {SCAN_INTERVAL})")
+    parser.add_argument("--mode", choices=list(ALERT_MODES), default=ALERT_MODE,
+                        help=f"alert strictness (default {ALERT_MODE})")
     parser.add_argument("--dry-run", action="store_true",
                         help="print alerts instead of sending to Telegram")
     parser.add_argument("--test-alert", action="store_true",
@@ -126,13 +157,13 @@ def main():
         if args.dry_run:
             from alerts.alert_manager import AlertManager
             from alerts.telegram import ConsoleNotifier
-            AlertManager(ConsoleNotifier(), state_file=None).process(coins)
+            AlertManager(ConsoleNotifier(), state_file=None, mode=args.mode).process(coins)
 
         return
 
     if args.watch:
         try:
-            watch(scanner, build_notifier(args.dry_run), args.interval)
+            watch(scanner, build_notifier(args.dry_run), args.interval, args.mode)
         except KeyboardInterrupt:
             print("\n👋 Live watch stopped.")
         return
