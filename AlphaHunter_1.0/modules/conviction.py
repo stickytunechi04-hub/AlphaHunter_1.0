@@ -12,6 +12,8 @@ all fire together - while risk stays low - is conviction.
 """
 
 
+from modules.risk import RISK_MAX
+
 # engine key -> max points that engine can produce
 SIGNALS = {
     "momentum_score": 25,
@@ -68,10 +70,10 @@ class ConvictionEngine:
             score += 10
 
         ########################################
-        # Risk dampens conviction (risk max 25)
+        # Risk dampens conviction
         ########################################
 
-        risk_ratio = coin.get("risk_score", 0) / 25
+        risk_ratio = min(coin.get("risk_score", 0) / RISK_MAX, 1)
 
         score *= (1 - risk_ratio * 0.6)
 

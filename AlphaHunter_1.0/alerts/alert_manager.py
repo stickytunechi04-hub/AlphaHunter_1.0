@@ -6,10 +6,13 @@ AlphaHunter Alert Manager
 Decides WHICH coins deserve an alert and remembers what was
 already sent, so the same token never spams the chat.
 
-A coin alerts when:
-  - it passes score / confidence / risk thresholds, AND
-  - it was never alerted, OR the cooldown has passed, OR
-    its score jumped by ALERT_RESCORE_JUMP since the last alert.
+A coin alerts when it passes the hard quality gates (liquidity,
+net buying, not dumping, not overextended) and the mode's
+score / confidence / risk thresholds, and then:
+  - NEW:       never alerted before
+  - UPGRADE:   grade improved AND score jumped, price not lower
+  - STILL HOT: cooldown passed and price is 10%+ above last alert
+Max ALERT_MAX_PER_TOKEN alerts per token.
 """
 
 import html
@@ -21,10 +24,18 @@ from config import (
     ALERT_MODES,
     ALERT_MODE,
     ALERT_RESCORE_JUMP,
+    ALERT_MAX_PER_TOKEN,
+    ALERT_MIN_LIQUIDITY,
+    ALERT_REQUIRE_NET_BUYING,
+    ALERT_MAX_DROP_1H,
+    ALERT_MAX_PUMP_1H,
     ALERT_COOLDOWN,
     ALERT_MAX_PER_SCAN,
     ALERT_STATE_FILE,
 )
+
+
+GRADES = ["S+", "S", "A+", "A", "B+", "B", "C", "D", "F"]
 
 
 class AlertManager:
@@ -77,6 +88,20 @@ class AlertManager:
         r = self.rules
         out = []
 
+        # hard quality gates
+        if coin["liquidity"] < ALERT_MIN_LIQUIDITY:
+            out.append(f"liq ${coin['liquidity'] / 1000:.0f}K<${ALERT_MIN_LIQUIDITY // 1000}K")
+
+        if ALERT_REQUIRE_NET_BUYING and coin["buys_1h"] <= coin["sells_1h"]:
+            out.append(f"selling {coin['buys_1h']}/{coin['sells_1h']}")
+
+        if coin["price_change_1h"] <= ALERT_MAX_DROP_1H:
+            out.append(f"dumping {coin['price_change_1h']:+.0f}%")
+
+        if coin["price_change_1h"] >= ALERT_MAX_PUMP_1H:
+            out.append(f"overextended {coin['price_change_1h']:+.0f}%")
+
+        # mode thresholds
         if coin["final_score"] < r["score"]:
             out.append(f"score {coin['final_score']}<{r['score']}")
 
@@ -104,10 +129,23 @@ class AlertManager:
         if last is None:
             return True, "NEW"
 
-        if coin["final_score"] - last["score"] >= ALERT_RESCORE_JUMP:
+        if last.get("count", 1) >= ALERT_MAX_PER_TOKEN:
+            return False, ""
+
+        # never re-alert a coin whose price fell since the last alert
+        if coin["price"] < last.get("price", 0) * 0.98:
+            return False, ""
+
+        better_grade = GRADES.index(coin["grade"]) < GRADES.index(last.get("grade", "F"))
+
+        if better_grade and coin["final_score"] - last["score"] >= ALERT_RESCORE_JUMP:
             return True, "UPGRADE"
 
-        if now - last["time"] >= ALERT_COOLDOWN and coin["final_score"] >= last["score"]:
+        if (
+            now - last["time"] >= ALERT_COOLDOWN
+            and coin["final_score"] >= last["score"]
+            and coin["price"] > last.get("price", 0) * 1.10
+        ):
             return True, "STILL HOT"
 
         return False, ""
@@ -139,10 +177,15 @@ class AlertManager:
 
             if self.notifier.send(format_alert(coin, reason)):
 
+                previous = self.state.get(self._key(coin), {})
+
                 self.state[self._key(coin)] = {
                     "symbol": coin["symbol"],
                     "score": coin["final_score"],
+                    "grade": coin["grade"],
+                    "price": coin["price"],
                     "time": now,
+                    "count": previous.get("count", 0) + 1,
                 }
 
                 sent.append(coin)

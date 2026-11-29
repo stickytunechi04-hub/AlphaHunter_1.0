@@ -36,12 +36,21 @@ SCAN_INTERVAL = 30            # seconds between live scans
 # Alert modes: pick with  python main.py --watch --mode aggressive
 #   score = min final_score, confidence = min confidence, risk = max risk_score
 ALERT_MODES = {
-    "aggressive": {"score": 60, "confidence": 40, "risk": 25},   # many alerts, early & risky
-    "balanced":   {"score": 70, "confidence": 50, "risk": 20},   # default
-    "strict":     {"score": 80, "confidence": 60, "risk": 15},   # few, high quality
+    "aggressive": {"score": 50, "confidence": 45, "risk": 20},   # more alerts, early & risky
+    "balanced":   {"score": 60, "confidence": 55, "risk": 12},   # default ("WATCHLIST" and up)
+    "strict":     {"score": 70, "confidence": 60, "risk": 8},    # "STRONG BUY" and up only
 }
+# risk is 0-40 (see modules/risk.py)
+
+# Hard quality gates: a coin must pass ALL of these to alert, in every mode
+ALERT_MIN_LIQUIDITY = 30000       # thin pools are easy to rug
+ALERT_REQUIRE_NET_BUYING = True   # 1h buys must beat 1h sells
+ALERT_MAX_DROP_1H = -10           # skip coins down more than 10% in the last hour
+ALERT_MAX_PUMP_1H = 200           # skip coins already up 200%+ (chasing the top)
+
 ALERT_MODE = "balanced"
-ALERT_RESCORE_JUMP = 8        # re-alert if score improves by this many points
-ALERT_COOLDOWN = 60 * 60      # seconds before the same token can alert again
+ALERT_RESCORE_JUMP = 8        # upgrade alert needs this score jump AND a better grade
+ALERT_COOLDOWN = 3 * 60 * 60  # seconds before a "still hot" repeat is allowed
+ALERT_MAX_PER_TOKEN = 3       # never more than this many alerts for one token
 ALERT_MAX_PER_SCAN = 5        # avoid flooding the chat
 ALERT_STATE_FILE = "alert_state.json"

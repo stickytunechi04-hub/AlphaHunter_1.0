@@ -1,7 +1,7 @@
 """
 ==========================================
 ALPHA HUNTER
-DECISION ENGINE v4
+DECISION ENGINE v5
 ==========================================
 """
 
@@ -11,35 +11,32 @@ class DecisionEngine:
     def evaluate(self, coin):
 
         ########################################
-        # Weighted Final Score
+        # Weighted Final Score (each engine -> 0..1, weights sum to 1)
         ########################################
 
-        final = (
-            coin["hunter_score"]
-            + (coin["momentum_score"] * 0.40)
-            + (coin["whale_score"] * 0.30)
-            + (coin["smart_money_score"] * 0.30)
-            + (coin["narrative_score"] * 0.30)
-            + (coin.get("conviction_score", 0) * 0.10)
-            - (coin["risk_score"] * 0.50)
-        )
+        quality = (
+            0.30 * coin["hunter_score"] / 100
+            + 0.15 * coin["momentum_score"] / 25
+            + 0.15 * coin["whale_score"] / 20
+            + 0.15 * coin["smart_money_score"] / 20
+            + 0.05 * coin["narrative_score"] / 20
+            + 0.20 * coin.get("conviction_score", 0) / 100
+        ) * 100
 
-        final = round(final)
+        # every risk point costs 1.5 score points (max -60)
+        final = quality - coin["risk_score"] * 1.5
 
-        final = max(0, min(final, 100))
+        final = round(max(0, min(final, 100)))
 
         coin["final_score"] = final
 
         ########################################
-        # Confidence
+        # Confidence: how much the engines agree, minus risk
         ########################################
 
         confidence = round(
-            (
-                final
-                + coin["hunter_score"]
-                + coin.get("conviction_score", 0)
-            ) / 3
+            (final + coin.get("conviction_score", 0)) / 2
+            - coin["risk_score"] * 0.5
         )
 
         confidence = max(0, min(confidence, 100))
@@ -50,28 +47,30 @@ class DecisionEngine:
         # Grade
         ########################################
 
-        if final >= 95:
+        # Calibrated to the v5 score range: realistic strong coins land 65-80,
+        # 85+ needs nearly every engine firing with no risk.
+        if final >= 85:
             grade = "S+"
 
-        elif final >= 90:
+        elif final >= 80:
             grade = "S"
 
-        elif final >= 85:
+        elif final >= 75:
             grade = "A+"
 
-        elif final >= 80:
+        elif final >= 70:
             grade = "A"
 
-        elif final >= 75:
+        elif final >= 65:
             grade = "B+"
 
-        elif final >= 70:
+        elif final >= 60:
             grade = "B"
 
-        elif final >= 60:
+        elif final >= 50:
             grade = "C"
 
-        elif final >= 50:
+        elif final >= 40:
             grade = "D"
 
         else:
@@ -83,19 +82,19 @@ class DecisionEngine:
         # Verdict
         ########################################
 
-        if final >= 95:
+        if final >= 85:
             verdict = "💎 ELITE GEM"
 
-        elif final >= 90:
+        elif final >= 80:
             verdict = "🔥 ALPHA CANDIDATE"
 
-        elif final >= 80:
+        elif final >= 70:
             verdict = "🚀 STRONG BUY"
 
-        elif final >= 70:
+        elif final >= 60:
             verdict = "👀 WATCHLIST"
 
-        elif final >= 60:
+        elif final >= 50:
             verdict = "⚠ SPECULATIVE"
 
         else:

@@ -33,12 +33,22 @@ Keep it running 24/7 on a VPS with `nohup python main.py --watch > hunter.log 2>
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `ALERT_MODE` | balanced | `aggressive` 60/40/25, `balanced` 70/50/20, `strict` 80/60/15 (score/conf/max risk) |
-| `ALERT_RESCORE_JUMP` | 8 | re-alert when score climbs this much |
-| `ALERT_COOLDOWN` | 3600 | seconds before a token can repeat-alert |
+| `ALERT_MODE` | balanced | `aggressive` 50/45/20, `balanced` 60/55/12, `strict` 70/60/8 (score/conf/max risk; risk is 0-40) |
+| `ALERT_MIN_LIQUIDITY` | 30000 | hard gate in every mode |
+| `ALERT_REQUIRE_NET_BUYING` | True | 1h buys must beat 1h sells |
+| `ALERT_MAX_DROP_1H` / `ALERT_MAX_PUMP_1H` | -10 / 200 | skip dumping or overextended coins |
+| `ALERT_MAX_PER_TOKEN` | 3 | lifetime cap per token |
+| `ALERT_RESCORE_JUMP` | 8 | UPGRADE needs this jump AND a better grade, price not lower |
+| `ALERT_COOLDOWN` | 10800 | STILL HOT repeat needs 3h and price +10% since last alert |
 | `ALERT_MAX_PER_SCAN` | 5 | anti-spam cap |
 
 Already-alerted tokens are remembered in `alert_state.json`, so restarts don't re-spam.
+
+## Replay real alerts
+
+```bash
+python -m tests.replay_real_alerts
+```
 
 ## Tests
 
