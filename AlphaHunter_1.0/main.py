@@ -4,16 +4,81 @@ AlphaHunter v1.0.0
 =========================================
 
 Usage:
-    python main.py                       # live scan (DexScreener)
+    python main.py                       # one live scan (DexScreener)
+    python main.py --watch               # LIVE: scan forever + Telegram alerts
+    python main.py --watch --dry-run     # live scan, print alerts instead of sending
+    python main.py --test-alert          # send one test message to Telegram
     python main.py --offline FILE.json   # scan saved pairs (no network)
     python main.py -v                    # also print first enriched coin
 """
 
 import argparse
 import json
+import time
+from datetime import datetime
 
-from config import APP_NAME, VERSION
+from config import APP_NAME, VERSION, SCAN_INTERVAL, ALERT_MIN_SCORE
 from core.scanner import Scanner
+
+
+def build_notifier(dry_run):
+
+    from alerts.telegram import TelegramNotifier, ConsoleNotifier
+
+    if dry_run:
+        return ConsoleNotifier()
+
+    notifier = TelegramNotifier()
+
+    if not notifier.configured:
+        raise SystemExit(
+            "❌ Telegram not configured.\n"
+            "   Create a .env file with TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID\n"
+            "   (see .env.example), or run with --dry-run."
+        )
+
+    return notifier
+
+
+def watch(scanner, notifier, interval):
+
+    from alerts.alert_manager import AlertManager
+
+    manager = AlertManager(notifier)
+
+    print(f"\n👁  Live watch started — every {interval}s, alerting score ≥ {ALERT_MIN_SCORE}")
+    print("   Press Ctrl+C to stop.\n")
+
+    scan_no = 0
+    failures = 0
+
+    while True:
+
+        scan_no += 1
+        started = time.time()
+        stamp = datetime.now().strftime("%H:%M:%S")
+
+        print(f"\n[{stamp}] Scan #{scan_no}")
+
+        try:
+            coins = scanner.download()
+            sent = manager.process(coins)
+            print(f"[{stamp}] 🔔 {len(sent)} alert(s) sent"
+                  + (": " + ", ".join(c["symbol"] for c in sent) if sent else ""))
+            failures = 0
+
+        except KeyboardInterrupt:
+            raise
+
+        except Exception as error:
+            failures += 1
+            print(f"[{stamp}] ⚠ Scan failed ({failures} in a row): {error}")
+
+        # back off when the API keeps failing (max 10 min)
+        wait = interval * min(2 ** max(failures - 1, 0), 10) if failures else interval
+        wait = max(0, wait - (time.time() - started))
+
+        time.sleep(wait)
 
 
 def main():
@@ -21,12 +86,26 @@ def main():
     parser = argparse.ArgumentParser(description=f"{APP_NAME} scanner")
     parser.add_argument("--offline", metavar="FILE",
                         help="JSON file with DexScreener pairs (list or {'pairs': [...]})")
+    parser.add_argument("--watch", action="store_true",
+                        help="scan continuously and send alerts")
+    parser.add_argument("--interval", type=int, default=SCAN_INTERVAL,
+                        help=f"seconds between scans (default {SCAN_INTERVAL})")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="print alerts instead of sending to Telegram")
+    parser.add_argument("--test-alert", action="store_true",
+                        help="send a test message to Telegram and exit")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args()
 
     print("=" * 50)
     print(f"🚀 {APP_NAME} v{VERSION}")
     print("=" * 50)
+
+    if args.test_alert:
+        notifier = build_notifier(args.dry_run)
+        ok = notifier.send(f"✅ {APP_NAME} v{VERSION} is connected. Alerts will arrive here.")
+        print("Test alert sent ✅" if ok else "Test alert failed ❌")
+        return
 
     scanner = Scanner(verbose=args.verbose)
 
@@ -39,10 +118,24 @@ def main():
 
         print(f"\nLoaded {len(pairs)} pairs from {args.offline}")
 
-        scanner.report(scanner.analyze(pairs))
+        coins = scanner.analyze(pairs)
+        scanner.report(coins)
 
-    else:
-        scanner.download()
+        if args.dry_run:
+            from alerts.alert_manager import AlertManager
+            from alerts.telegram import ConsoleNotifier
+            AlertManager(ConsoleNotifier(), state_file=None).process(coins)
+
+        return
+
+    if args.watch:
+        try:
+            watch(scanner, build_notifier(args.dry_run), args.interval)
+        except KeyboardInterrupt:
+            print("\n👋 Live watch stopped.")
+        return
+
+    scanner.download()
 
 
 if __name__ == "__main__":

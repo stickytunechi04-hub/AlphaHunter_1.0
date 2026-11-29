@@ -15,3 +15,5 @@ Thumbs.db
 
 # VS Code
 .vscode/
+# AlphaHunter runtime state
+alert_state.json
