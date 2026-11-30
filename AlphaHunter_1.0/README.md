@@ -44,6 +44,21 @@ Keep it running 24/7 on a VPS with `nohup python main.py --watch > hunter.log 2>
 
 Already-alerted tokens are remembered in `alert_state.json`, so restarts don't re-spam.
 
+## Result tracking
+
+Every alert is saved to `alert_history.json` and its price is checked again
+**1h, 6h and 24h** later (`TRACK_CHECKPOINTS_HOURS`). Each check sends a
+Telegram follow-up (📈 / 📉 / 🚀, or 💀 if the pool disappeared).
+The highest price seen in later scans is kept as the "peak".
+
+```bash
+python main.py --scorecard          # win rate, average %, best/worst, peaks, by grade
+python main.py --scorecard --send   # also post it to Telegram
+```
+
+If the PC was off when a check was due, the earlier missed checks are skipped
+and only the latest one runs, labelled with the real time since the alert.
+
 ## Replay real alerts
 
 ```bash

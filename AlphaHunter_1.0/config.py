@@ -54,3 +54,8 @@ ALERT_COOLDOWN = 3 * 60 * 60  # seconds before a "still hot" repeat is allowed
 ALERT_MAX_PER_TOKEN = 3       # never more than this many alerts for one token
 ALERT_MAX_PER_SCAN = 5        # avoid flooding the chat
 ALERT_STATE_FILE = "alert_state.json"
+
+# Result Tracking
+TRACK_CHECKPOINTS_HOURS = [1, 6, 24]   # re-check price this long after each alert
+TRACK_FOLLOWUPS = True                 # send Telegram follow-up at each checkpoint
+TRACK_HISTORY_FILE = "alert_history.json"

@@ -122,7 +122,7 @@ class AlertManager:
         if not self.qualifies(coin):
             return False, ""
 
-        now = now or time.time()
+        now = time.time() if now is None else now
 
         last = self.state.get(self._key(coin))
 
@@ -161,7 +161,7 @@ class AlertManager:
 
     def process(self, coins, now=None):
 
-        now = now or time.time()
+        now = time.time() if now is None else now
 
         sent = []
 
@@ -188,6 +188,7 @@ class AlertManager:
                     "count": previous.get("count", 0) + 1,
                 }
 
+                coin["alert_reason"] = reason
                 sent.append(coin)
 
         if sent:

@@ -93,7 +93,8 @@ def normalize_pair(pair):
         "image": info.get("imageUrl", "") or "",
 
         # Link
-        "url": pair.get("url", "") or ""
+        "url": pair.get("url", "") or "",
+        "pair_address": pair.get("pairAddress", "") or ""
     }
 
 

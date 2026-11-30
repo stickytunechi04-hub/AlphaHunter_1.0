@@ -8,6 +8,7 @@ Usage:
     python main.py --watch               # LIVE: scan forever + Telegram alerts
     python main.py --watch --dry-run     # live scan, print alerts instead of sending
     python main.py --test-alert          # send one test message to Telegram
+    python main.py --scorecard           # how did past alerts perform? (--send to Telegram)
     python main.py --offline FILE.json   # scan saved pairs (no network)
     python main.py -v                    # also print first enriched coin
 """
@@ -65,8 +66,10 @@ def show_candidates(manager, coins, sent, top=5):
 def watch(scanner, notifier, interval, mode):
 
     from alerts.alert_manager import AlertManager
+    from alerts.tracker import OutcomeTracker
 
     manager = AlertManager(notifier, mode=mode)
+    tracker = OutcomeTracker(notifier)
     rules = manager.rules
 
     summary = (
@@ -98,6 +101,16 @@ def watch(scanner, notifier, interval, mode):
             show_candidates(manager, coins, sent)
             failures = 0
 
+            # result tracking (never let it break scanning)
+            try:
+                for coin in sent:
+                    tracker.record(coin)
+                tracker.update_peaks(coins)
+                for r, h, res in tracker.check_due():
+                    print(f"[{stamp}] 📊 {r['symbol']} {h}h result: {res['pct']:+.1f}%")
+            except Exception as error:
+                print(f"[{stamp}] ⚠ Result tracking skipped: {error}")
+
         except KeyboardInterrupt:
             raise
 
@@ -127,12 +140,23 @@ def main():
                         help="print alerts instead of sending to Telegram")
     parser.add_argument("--test-alert", action="store_true",
                         help="send a test message to Telegram and exit")
+    parser.add_argument("--scorecard", action="store_true",
+                        help="show how past alerts performed (add --send to post to Telegram)")
+    parser.add_argument("--send", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args()
 
     print("=" * 50)
     print(f"🚀 {APP_NAME} v{VERSION}")
     print("=" * 50)
+
+    if args.scorecard:
+        from alerts.tracker import OutcomeTracker
+        text = OutcomeTracker().scorecard()
+        print(text)
+        if args.send:
+            build_notifier(args.dry_run).send(text)
+        return
 
     if args.test_alert:
         notifier = build_notifier(args.dry_run)
