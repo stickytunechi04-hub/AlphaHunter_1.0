@@ -63,6 +63,9 @@ def show_candidates(manager, coins, sent, top=5):
         )
 
 
+MAX_BACKOFF = 120   # seconds; longest wait between retries after failures
+
+
 def watch(scanner, notifier, interval, mode):
 
     from alerts.alert_manager import AlertManager
@@ -96,6 +99,8 @@ def watch(scanner, notifier, interval, mode):
         try:
             coins = scanner.download(show_report=False)
             sent = manager.process(coins)
+            if failures:
+                print(f"[{stamp}] ✅ Connection back after {failures} failed scan(s)")
             print(f"[{stamp}] 🔔 {len(sent)} alert(s) sent"
                   + (": " + ", ".join(c["symbol"] for c in sent) if sent else ""))
             show_candidates(manager, coins, sent)
@@ -118,8 +123,14 @@ def watch(scanner, notifier, interval, mode):
             failures += 1
             print(f"[{stamp}] ⚠ Scan failed ({failures} in a row): {error}")
 
-        # back off when the API keeps failing (max 10 min)
-        wait = interval * min(2 ** max(failures - 1, 0), 10) if failures else interval
+        # back off when the network keeps failing (max 2 min), and say so
+        if failures:
+            wait = min(interval * 2 ** (failures - 1), MAX_BACKOFF)
+            print(f"[{stamp}] 🔌 Connection problem — retrying in {wait}s "
+                  f"(check internet / WARP). The bot keeps trying by itself.")
+        else:
+            wait = interval
+
         wait = max(0, wait - (time.time() - started))
 
         time.sleep(wait)
