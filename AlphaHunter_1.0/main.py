@@ -154,6 +154,8 @@ def main():
     parser.add_argument("--scorecard", action="store_true",
                         help="show how past alerts performed (add --send to post to Telegram)")
     parser.add_argument("--send", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--details", action="store_true",
+                        help="with --scorecard: one line per alert")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args()
 
@@ -163,8 +165,12 @@ def main():
 
     if args.scorecard:
         from alerts.tracker import OutcomeTracker
-        text = OutcomeTracker().scorecard()
+        tracker = OutcomeTracker()
+        text = tracker.scorecard()
         print(text)
+        if args.details:
+            print()
+            print(tracker.details())
         if args.send:
             build_notifier(args.dry_run).send(text)
         return

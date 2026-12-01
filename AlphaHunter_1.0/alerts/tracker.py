@@ -22,6 +22,16 @@ from config import TRACK_CHECKPOINTS_HOURS, TRACK_FOLLOWUPS, TRACK_HISTORY_FILE
 from core.analysis import normalize_pair
 
 
+FEATURES = [
+    "liquidity", "volume", "fdv", "market_cap", "pair_created", "dex",
+    "price_change_5m", "price_change_1h", "price_change_24h",
+    "buys_5m", "sells_5m", "buys_1h", "sells_1h", "boosts",
+    "website", "twitter", "telegram",
+    "hunter_score", "momentum_score", "whale_score", "smart_money_score",
+    "narrative_score", "risk_score", "conviction_score", "confidence",
+]
+
+
 def _pct(now_price, base_price):
 
     if not base_price:
@@ -90,6 +100,8 @@ class OutcomeTracker:
             "peak_price": coin["price"],
             "checks": {},          # "1": {"pct": .., "price": .., "hours": ..}
             "missed": [],
+            # snapshot of what the coin looked like at alert time (for learning)
+            "features": {k: coin.get(k) for k in FEATURES},
         })
 
         self._save()
@@ -226,6 +238,35 @@ class OutcomeTracker:
         if by_grade:
             parts = [f"{g}: {sum(v) / len(v):+.0f}% (n={len(v)})" for g, v in sorted(by_grade.items())]
             lines.append("24h avg by grade: " + " · ".join(parts))
+
+        return "\n".join(lines)
+
+
+    ####################################
+    # 5. Per-alert breakdown
+    ####################################
+
+    def details(self):
+
+        def cell(record, h):
+            c = record["checks"].get(str(h))
+            if c is None:
+                return "missed" if h in record["missed"] else "-"
+            return "GONE" if c.get("gone") else f"{c['pct']:+.0f}%"
+
+        head = f"{'time':<11} {'symbol':<12} {'chain':<8} {'why':<9} {'gr':<2} {'sc':>3} " \
+               + " ".join(f"{str(h) + 'h':>7}" for h in self.checkpoints) + f" {'peak':>6}  address"
+        lines = [head, "-" * len(head)]
+
+        for r in self.records:
+            peak = _pct(r["peak_price"], r["price"]) or 0
+            stamp = time.strftime("%m-%d %H:%M", time.localtime(r["time"]))
+            lines.append(
+                f"{stamp:<11} {r['symbol'][:12]:<12} {r['chain'][:8]:<8} {r['reason'][:9]:<9} "
+                f"{r['grade']:<2} {r['score']:>3} "
+                + " ".join(f"{cell(r, h):>7}" for h in self.checkpoints)
+                + f" {peak:>+5.0f}%  {r['address']}"
+            )
 
         return "\n".join(lines)
 
