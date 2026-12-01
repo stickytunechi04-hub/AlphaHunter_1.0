@@ -81,6 +81,10 @@ python main.py --scorecard --send   # also post it to Telegram
 python main.py --scorecard --details   # one line per alert
 ```
 
+**Exit simulator** (in the scorecard): what $100 per NEW alert would have returned
+with different exit rules — hold 1h/6h/24h, sell all/half at +50% or 2x (else at 6h).
+Alerts from before timing was recorded are estimated from their peak.
+
 **Shadow tracking:** coins that passed every score/quality rule but were stopped
 only by the rug check or the copycat filter are tracked silently (no Telegram)
 and shown separately in the scorecard as 👻. If blocked coins do worse than the

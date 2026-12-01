@@ -115,6 +115,8 @@ class OutcomeTracker:
             "checks": {},          # "1": {"pct": .., "price": .., "hours": ..}
             "missed": [],
             "milestones": [],      # profit milestones already announced
+            "milestone_times": {}, # milestone -> time first reached
+            "timing": True,        # has exact milestone timing (for the exit simulator)
             # snapshot of what the coin looked like at alert time (for learning)
             "features": {k: coin.get(k) for k in FEATURES},
         })
@@ -147,6 +149,12 @@ class OutcomeTracker:
 
         if price > r["peak_price"]:
             r["peak_price"] = price
+            r["peak_time"] = now
+            changed = True
+
+        if price < r.get("low_price", r["price"]):
+            r["low_price"] = price
+            r["low_time"] = now
             changed = True
 
         gain = _pct(price, r["price"])
@@ -155,6 +163,9 @@ class OutcomeTracker:
 
         if reached:
             done.extend(reached)
+            times = r.setdefault("milestone_times", {})
+            for m in reached:
+                times[str(m)] = now
             changed = True
             if TRACK_FOLLOWUPS and self.notifier and self.is_alert(r):
                 self.notifier.send(format_milestone(r, max(reached), price, now))
@@ -307,6 +318,98 @@ class OutcomeTracker:
 
         return lines
 
+    ####################################
+    # 6. Exit simulator
+    ####################################
+
+    @staticmethod
+    def _exit_result(r, hours):
+        """% result if held until `hours`: that checkpoint, else the next later one."""
+
+        for h in sorted(int(k) for k in r["checks"] if int(k) >= hours):
+            return r["checks"][str(h)]["pct"]
+
+        return None
+
+    def _hit_target(self, r, target, within_hours):
+        """Did price reach +target% within the window? -> (hit, exact_timing)"""
+
+        times = r.get("milestone_times") or {}
+
+        if r.get("timing"):
+            hit = str(target) in times and times[str(target)] - r["time"] <= within_hours * 3600
+            return hit, True
+
+        # older alerts: no timing saved, use the peak (optimistic)
+        peak = _pct(r["peak_price"], r["price"]) or 0
+
+        return peak >= target, False
+
+    def simulate_exits(self, records):
+        """Returns [(rule name, [returns %], approximate count)]."""
+
+        rules = []
+
+        for hold in self.checkpoints:
+            rows = [self._exit_result(r, hold) for r in records]
+            rules.append((f"Hold {hold}h, then sell", [x for x in rows if x is not None], 0))
+
+        fallback = 6 if 6 in self.checkpoints else self.checkpoints[-1]
+
+        for target in (50, 100):
+            if target not in self.milestones:
+                continue
+            returns, approx = [], 0
+            half = []
+            for r in records:
+                end = self._exit_result(r, fallback)
+                if end is None:
+                    continue
+                hit, exact = self._hit_target(r, target, fallback)
+                approx += 0 if exact else 1
+                returns.append(float(target) if hit else end)
+                half.append((target / 2 + end / 2) if hit else end)
+            label = "+50%" if target == 50 else "2x"
+            rules.append((f"Sell all at {label}, else sell at {fallback}h", returns, approx))
+            rules.append((f"Sell half at {label}, rest at {fallback}h", half, approx))
+
+        return rules
+
+    def exit_report(self, stake=100):
+
+        alerts = [r for r in self.records if self.is_alert(r) and r["reason"] == "NEW"]
+
+        lines = [f"💰 Exit simulator — ${stake} on every NEW alert (repeats ignored, no fees/slippage)"]
+
+        best = None
+
+        for name, returns, approx in self.simulate_exits(alerts):
+
+            if not returns:
+                lines.append(f"   {name:<34} not enough results yet")
+                continue
+
+            total = sum(returns) / 100 * stake
+            avg = sum(returns) / len(returns)
+            wins = sum(x > 0 for x in returns)
+            note = f"  (≈ {approx} older alerts estimated from peak)" if approx else ""
+
+            lines.append(
+                f"   {name:<34} n={len(returns):<3} win {wins / len(returns):>4.0%}  "
+                f"avg {avg:>+6.1f}%  total {total:>+8.0f}${note}"
+            )
+
+            if len(returns) >= 10 and (best is None or avg > best[1]):
+                best = (name, avg, len(returns))
+
+        if best:
+            lines.append(f"   Best so far (n≥10): {best[0]} ({best[1]:+.1f}% per alert, n={best[2]}). "
+                         "Re-check as data grows.")
+        else:
+            lines.append("   No rule has 10+ results yet — too early to pick one.")
+
+        return "\n".join(lines)
+
     def scorecard(self):
 
         alerts = [r for r in self.records if self.is_alert(r)]
@@ -337,6 +440,9 @@ class OutcomeTracker:
                 lines.append(f"{labels.get(kind, kind)} ({len(group)}):")
                 lines += self._stats(group, indent="   ")
             lines.append("If blocked coins do WORSE than alerts, the filters are working.")
+
+        lines.append("")
+        lines.append(self.exit_report())
 
         return "\n".join(lines)
 

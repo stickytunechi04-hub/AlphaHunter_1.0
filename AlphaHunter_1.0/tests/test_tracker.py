@@ -128,6 +128,36 @@ class TestTracker(unittest.TestCase):
                           "peak_price": 1.0, "checks": {}, "missed": []})
         self.assertIn("1 alerts tracked", t.scorecard())
 
+    def test_exit_simulator_exact_timing(self):
+        t = self.make({})
+        t.record(coin("A1"), now=0)                      # pumps to +60% at 30 min, ends -50%
+        t.record(coin("B2"), now=0)                      # never pumps, ends +10%
+        t.update_peaks([coin("A1", price=1.6)], now=1800)
+        t.records[0]["checks"] = {"1": {"pct": -20.0}, "6": {"pct": -50.0}}
+        t.records[1]["checks"] = {"1": {"pct": 5.0}, "6": {"pct": 10.0}}
+        rules = {name: (ret, approx) for name, ret, approx in t.simulate_exits(t.records)}
+        self.assertEqual(rules["Hold 6h, then sell"][0], [-50.0, 10.0])
+        self.assertEqual(rules["Sell all at +50%, else sell at 6h"], ([50.0, 10.0], 0))
+        self.assertEqual(rules["Sell half at +50%, rest at 6h"][0], [0.0, 10.0])
+        self.assertEqual(rules["Sell all at 2x, else sell at 6h"][0], [-50.0, 10.0])
+        self.assertIn("Exit simulator", t.scorecard())
+
+    def test_exit_simulator_target_after_window_doesnt_count(self):
+        t = self.make({})
+        t.record(coin("A1"), now=0)
+        t.update_peaks([coin("A1", price=2.5)], now=10 * H)   # 2x only after 10h
+        t.records[0]["checks"] = {"6": {"pct": -30.0}}
+        rules = {n: r for n, r, _ in t.simulate_exits(t.records)}
+        self.assertEqual(rules["Sell all at 2x, else sell at 6h"], [-30.0])
+
+    def test_exit_simulator_legacy_records_use_peak(self):
+        t = self.make({})
+        t.records.append({"time": 0, "symbol": "OLD", "chain": "s", "address": "Z", "reason": "NEW",
+                          "grade": "B", "score": 60, "price": 1.0, "peak_price": 1.8,
+                          "checks": {"6": {"pct": -99.0}}, "missed": []})
+        (name, ret, approx), = [x for x in t.simulate_exits(t.records) if x[0].startswith("Sell all at +50%")]
+        self.assertEqual((ret, approx), ([50.0], 1))
+
     def test_followup_escapes_html(self):
         r = dict(symbol="<x>", reason="NEW", grade="A", score=70, price=1.0,
                  peak_price=1.0, url="")
