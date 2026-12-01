@@ -96,6 +96,7 @@ def watch(scanner, notifier, interval, mode):
 
     scan_no = 0
     failures = 0
+    shown_checks = set()      # print each rug-check verdict once
 
     while True:
 
@@ -115,6 +116,18 @@ def watch(scanner, notifier, interval, mode):
                   + (": " + ", ".join(c["symbol"] for c in sent) if sent else ""))
             show_candidates(manager, coins, sent)
             failures = 0
+
+            for coin, result in manager.safety_log:
+                if id(result) in shown_checks:
+                    continue
+                shown_checks.add(id(result))
+                if result.status == "error":
+                    verdict = f"⚠ check unavailable — {'; '.join(result.reasons)}"
+                elif result.safe:
+                    verdict = f"✅ passed — {result.note}"
+                else:
+                    verdict = f"🛑 BLOCKED — {'; '.join(result.reasons[:3])}"
+                print(f"[{stamp}] 🛡 Rug check {coin['symbol']} ({coin['chain']}): {verdict}")
 
             # result tracking (never let it break scanning)
             try:

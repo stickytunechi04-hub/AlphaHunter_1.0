@@ -324,10 +324,14 @@ class OutcomeTracker:
             parts = [f"{g}: {sum(v) / len(v):+.0f}% (n={len(v)})" for g, v in sorted(by_grade.items())]
             lines.append("24h avg by grade: " + " · ".join(parts))
 
-        if shadow:
-            lines.append("")
+        lines.append("")
+        if not shadow:
+            lines.append("👻 Shadow — 0 coins blocked by rug check / copycat filter so far "
+                         "(appears here once a coin passes every rule but fails the rug check)")
+        else:
             lines.append(f"👻 Shadow — {len(shadow)} coins BLOCKED (not alerted), tracked silently")
-            labels = {"blocked_safety": "🛡 Blocked by rug check", "blocked_copycat": "👯 Blocked as copycat"}
+        labels = {"blocked_safety": "🛡 Blocked by rug check", "blocked_copycat": "👯 Blocked as copycat"}
+        if shadow:
             for kind in sorted({r["kind"] for r in shadow}):
                 group = [r for r in shadow if r["kind"] == kind]
                 lines.append(f"{labels.get(kind, kind)} ({len(group)}):")

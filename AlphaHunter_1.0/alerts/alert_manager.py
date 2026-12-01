@@ -57,6 +57,7 @@ class AlertManager:
         self.state = self._load()
         self.safety = safety          # callable(coin) -> SafetyResult, or None
         self.shadow = []              # filled by process()
+        self.safety_log = []          # filled by process()
         self.names = {}               # symbol -> {token_key: last_seen}
 
     ####################################
@@ -211,6 +212,7 @@ class AlertManager:
 
         sent = []
         self.shadow = []       # (coin, kind, note): good coins stopped only by a filter
+        self.safety_log = []   # (coin, SafetyResult) for every rug check this scan
 
         for coin in coins:
 
@@ -234,6 +236,7 @@ class AlertManager:
             # rug / honeypot check last: it costs an API call
             if self.safety is not None:
                 result = self.safety(coin)
+                self.safety_log.append((coin, result))
                 if not result.safe:
                     if result.status != "error":       # API down is not a verdict
                         self.shadow.append((coin, "blocked_safety", "; ".join(result.reasons[:2])))
