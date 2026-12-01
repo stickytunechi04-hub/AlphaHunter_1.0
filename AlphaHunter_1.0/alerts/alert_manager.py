@@ -7,8 +7,10 @@ Decides WHICH coins deserve an alert and remembers what was
 already sent, so the same token never spams the chat.
 
 A coin alerts when it passes the hard quality gates (liquidity,
-net buying, not dumping, not overextended) and the mode's
-score / confidence / risk thresholds, and then:
+net buying, not dumping, not overextended, not a copycat name),
+the mode's score / confidence / risk thresholds, and the rug check
+(RugCheck / GoPlus). By default each token alerts ONCE
+(ALERT_REPEATS = False). With repeats on:
   - NEW:       never alerted before
   - UPGRADE:   grade improved AND score jumped, price not lower
   - STILL HOT: cooldown passed and price is 10%+ above last alert
@@ -29,6 +31,9 @@ from config import (
     ALERT_REQUIRE_NET_BUYING,
     ALERT_MAX_DROP_1H,
     ALERT_MAX_PUMP_1H,
+    ALERT_REPEATS,
+    COPYCAT_WINDOW_HOURS,
+    COPYCAT_BLOCK,
     ALERT_COOLDOWN,
     ALERT_MAX_PER_SCAN,
     ALERT_STATE_FILE,
@@ -40,7 +45,7 @@ GRADES = ["S+", "S", "A+", "A", "B+", "B", "C", "D", "F"]
 
 class AlertManager:
 
-    def __init__(self, notifier, state_file=ALERT_STATE_FILE, mode=ALERT_MODE):
+    def __init__(self, notifier, state_file=ALERT_STATE_FILE, mode=ALERT_MODE, safety=None):
 
         if mode not in ALERT_MODES:
             raise ValueError(f"Unknown alert mode {mode!r}: choose {', '.join(ALERT_MODES)}")
@@ -50,6 +55,40 @@ class AlertManager:
         self.notifier = notifier
         self.state_file = state_file
         self.state = self._load()
+        self.safety = safety          # callable(coin) -> SafetyResult, or None
+        self.names = {}               # symbol -> {token_key: last_seen}
+
+    ####################################
+    # Copycat registry
+    ####################################
+
+    @staticmethod
+    def _name(coin):
+
+        return "".join(ch for ch in str(coin.get("symbol", "")).upper() if ch.isalnum())
+
+    def observe(self, coins, now=None):
+        """Remember every token seen (filtered or not) to spot same-name clones."""
+
+        now = time.time() if now is None else now
+        cutoff = now - COPYCAT_WINDOW_HOURS * 3600
+
+        for coin in coins:
+            name = self._name(coin)
+            if name:
+                self.names.setdefault(name, {})[self._key(coin)] = now
+
+        for name in list(self.names):
+            seen = {k: t for k, t in self.names[name].items() if t >= cutoff}
+            if seen:
+                self.names[name] = seen
+            else:
+                del self.names[name]
+
+    def copies(self, coin):
+        """How many different tokens share this coin's name (1 = unique)."""
+
+        return max(len(self.names.get(self._name(coin), {})), 1)
 
     ####################################
     # State persistence
@@ -101,6 +140,9 @@ class AlertManager:
         if coin["price_change_1h"] >= ALERT_MAX_PUMP_1H:
             out.append(f"overextended {coin['price_change_1h']:+.0f}%")
 
+        if COPYCAT_BLOCK and self.copies(coin) > 1:
+            out.append(f"copycat name ({self.copies(coin)} tokens called {coin['symbol']})")
+
         # mode thresholds
         if coin["final_score"] < r["score"]:
             out.append(f"score {coin['final_score']}<{r['score']}")
@@ -128,6 +170,9 @@ class AlertManager:
 
         if last is None:
             return True, "NEW"
+
+        if not ALERT_REPEATS:
+            return False, ""
 
         if last.get("count", 1) >= ALERT_MAX_PER_TOKEN:
             return False, ""
@@ -174,6 +219,13 @@ class AlertManager:
 
             if not ok:
                 continue
+
+            # rug / honeypot check last: it costs an API call
+            if self.safety is not None:
+                result = self.safety(coin)
+                if not result.safe:
+                    continue
+                coin["safety_note"] = result.note
 
             if self.notifier.send(format_alert(coin, reason)):
 
@@ -250,6 +302,9 @@ def format_alert(coin, reason="NEW"):
 
     if coin.get("url"):
         lines.append(f'<a href="{e(coin["url"])}">DexScreener</a>')
+
+    if coin.get("safety_note"):
+        lines.append(e(coin["safety_note"]))
 
     lines.append("\n⚠ Not financial advice. DYOR.")
 

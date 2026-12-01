@@ -1,6 +1,8 @@
 import unittest
 
+import alerts.alert_manager as am
 from alerts.alert_manager import AlertManager, format_alert
+from safety.checker import SafetyChecker, SafetyResult
 from config import ALERT_COOLDOWN, ALERT_MAX_PER_SCAN, ALERT_MAX_PER_TOKEN
 
 
@@ -37,6 +39,57 @@ class TestAlertManager(unittest.TestCase):
 
     def test_thresholds(self):
         self.assertEqual(self.m.process([coin(score=50), coin("B", risk=25)], now=1), [])
+
+    def test_one_alert_per_token_by_default(self):
+        self.m.process([coin(score=80, grade="A", price=1.0)], now=1)
+        self.assertEqual(self.m.process([coin(score=95, grade="S+", price=5.0)], now=10**6), [])
+
+    def test_copycat_blocked(self):
+        self.m.observe([coin("A1", symbol="WINSTON"), coin("B2", symbol="winston"),
+                        coin("C3", symbol="OTHER")], now=1)
+        self.assertIn("copycat", " ".join(self.m.blockers(coin("A1", symbol="WINSTON"))))
+        self.assertFalse(any("copycat" in b for b in self.m.blockers(coin("C3", symbol="OTHER"))))
+
+    def test_copycat_window_expires(self):
+        self.m.observe([coin("A1", symbol="X")], now=0)
+        self.m.observe([coin("B2", symbol="X")], now=25 * 3600)
+        self.assertEqual(self.m.copies(coin("B2", symbol="X")), 1)
+
+    def test_safety_blocks_and_notes(self):
+        verdicts = {"A1": SafetyResult(False, ["RugCheck danger: Top 10 holders"]),
+                    "B2": SafetyResult(True, [], "🛡 RugCheck OK (score 3)")}
+        m = AlertManager(self.n, state_file=None, safety=lambda c: verdicts[c["address"]])
+        sent = m.process([coin("A1"), coin("B2")], now=1)
+        self.assertEqual([c["address"] for c in sent], ["B2"])
+        self.assertIn("RugCheck OK", self.n.messages[-1])
+
+    def test_safety_error_blocks_then_retries(self):
+        calls = []
+
+        def flaky(chain, address):
+            calls.append(1)
+            if len(calls) == 1:
+                raise ConnectionError("down")
+            return SafetyResult(True, [], "ok")
+
+        checker = SafetyChecker(enabled=True, check=flaky)
+        self.assertFalse(checker(coin(), now=0).safe)
+        self.assertFalse(checker(coin(), now=30).safe)      # cached error, no new call
+        self.assertTrue(checker(coin(), now=61).safe)       # retried after 60s
+        self.assertEqual(len(calls), 2)
+
+
+class TestRepeatAlerts(unittest.TestCase):
+    """Old UPGRADE / STILL HOT behaviour, only when ALERT_REPEATS = True."""
+
+    def setUp(self):
+        self._old = am.ALERT_REPEATS
+        am.ALERT_REPEATS = True
+        self.n = FakeNotifier()
+        self.m = AlertManager(self.n, state_file=None)
+
+    def tearDown(self):
+        am.ALERT_REPEATS = self._old
 
     def test_upgrade_needs_better_grade(self):
         self.m.process([coin(score=80, grade="A")], now=1000)

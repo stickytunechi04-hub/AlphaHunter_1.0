@@ -35,7 +35,8 @@ class TestTracker(unittest.TestCase):
         done = t.check_due(now=1 * H)
         self.assertEqual([(h, res["pct"]) for _, h, res in done], [(1, 50.0)])
         self.assertEqual(t.check_due(now=1.1 * H), [])        # not twice
-        self.assertIn("+50.0%", self.n.messages[0])
+        self.assertIn("+50.0%", self.n.messages[-1])
+        self.assertIn("+50% since alert", self.n.messages[0])
 
     def test_pc_off_skips_to_latest_checkpoint(self):
         t = self.make({("solana", "A1"): 0.8})
@@ -77,6 +78,30 @@ class TestTracker(unittest.TestCase):
         self.assertIn("2 alerts tracked", card)
         self.assertIn("24h: 2 checked · 1 up / 1 down (50% win) · avg +25.0%", card)
         self.assertIn("1h: no results yet", card)          # skipped while 'off'
+
+    def test_profit_milestones_once_each(self):
+        t = self.make({})
+        t.record(coin(price=1.0), now=0)
+        t.update_peaks([coin(price=1.6)], now=600)          # +60%
+        t.update_peaks([coin(price=1.7)], now=900)          # still >50, no repeat
+        t.update_peaks([coin(price=3.5)], now=1200)         # +250% -> 100 & 200 at once
+        self.assertEqual(len(self.n.messages), 2)
+        self.assertIn("+50% since alert", self.n.messages[0])
+        self.assertIn("+200% since alert", self.n.messages[1])
+        self.assertIn("3.5x", self.n.messages[1])
+        self.assertEqual(t.records[0]["milestones"], [50, 100, 200])
+
+    def test_poll_rate_limited_and_active_only(self):
+        lookups = []
+        t = self.make({("solana", "A1"): 2.0})
+        inner = t.price_lookup
+        t.price_lookup = lambda recs: lookups.append(len(recs)) or inner(recs)
+        t.record(coin(), now=0)
+        t.record(coin("OLD"), now=-48 * H)
+        t.poll(now=10)
+        t.poll(now=20)                                       # too soon
+        self.assertEqual(lookups, [1])                       # only the recent alert
+        self.assertIn("+100% since alert", self.n.messages[-1])
 
     def test_followup_escapes_html(self):
         r = dict(symbol="<x>", reason="NEW", grade="A", score=70, price=1.0,

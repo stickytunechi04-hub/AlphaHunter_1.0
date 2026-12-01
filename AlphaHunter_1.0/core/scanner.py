@@ -27,6 +27,7 @@ class Scanner:
     def __init__(self, verbose=False):
 
         self.verbose = verbose
+        self.last_seen = []
 
         self.filter_engine = QualityFilter()
 
@@ -69,6 +70,8 @@ class Scanner:
         ####################################
 
         coins = best_pairs(normalize_pair(pair) for pair in pairs)
+
+        self.last_seen = list(coins)     # every token this scan, before filtering
 
         print(f"Unique tokens: {len(coins)}")
 

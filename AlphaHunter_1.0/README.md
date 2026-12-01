@@ -44,16 +44,41 @@ Keep it running 24/7 on a VPS with `nohup python main.py --watch > hunter.log 2>
 
 Already-alerted tokens are remembered in `alert_state.json`, so restarts don't re-spam.
 
+## Safety checks (rug / honeypot)
+
+Before any alert is sent, the coin is checked:
+
+| Chain | Checker | Blocks |
+|---|---|---|
+| solana | [RugCheck](https://rugcheck.xyz) | marked rugged, mint/freeze authority active, any "danger" risk (e.g. top-10 holders), warn risks about rugs/insiders/bundles |
+| ethereum, bsc, base, arbitrum, polygon, avalanche, optimism | [GoPlus](https://gopluslabs.io) | honeypot, can't sell, tax > 10%, owner can change balances/tax, hidden owner, closed source, top-10 wallets > 40% |
+| others (elysium, robinhood, …) | none | alert is sent with "⚠ No rug check available" (`SAFETY_UNSUPPORTED = "block"` to skip them) |
+
+If the checker is unreachable the alert is skipped and retried next scan (`SAFETY_ON_ERROR`).
+
+Test the checker on any token:
+
+```bash
+python main.py --check-token solana <MINT>
+python main.py --check-token bsc <ADDRESS> --raw     # --raw shows the API fields
+```
+
+Also: **copycat filter** (several tokens with the same name in 24h are all skipped)
+and **one alert per token** (`ALERT_REPEATS = False`).
+
 ## Result tracking
 
 Every alert is saved to `alert_history.json` and its price is checked again
 **1h, 6h and 24h** later (`TRACK_CHECKPOINTS_HOURS`). Each check sends a
 Telegram follow-up (📈 / 📉 / 🚀, or 💀 if the pool disappeared).
 The highest price seen in later scans is kept as the "peak".
+Recent alerts (24h) are also price-checked every 5 minutes, and a 🎯 message is sent
+the first time a coin is **+50%, +100%, +200%, +400%** since its alert (`TRACK_PROFIT_MILESTONES`).
 
 ```bash
 python main.py --scorecard          # win rate, average %, best/worst, peaks, by grade
 python main.py --scorecard --send   # also post it to Telegram
+python main.py --scorecard --details   # one line per alert
 ```
 
 If the PC was off when a check was due, the earlier missed checks are skipped

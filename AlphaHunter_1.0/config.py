@@ -59,3 +59,26 @@ ALERT_STATE_FILE = "alert_state.json"
 TRACK_CHECKPOINTS_HOURS = [1, 6, 24]   # re-check price this long after each alert
 TRACK_FOLLOWUPS = True                 # send Telegram follow-up at each checkpoint
 TRACK_HISTORY_FILE = "alert_history.json"
+
+# Safety (rug / honeypot) checks — run only on coins about to alert
+SAFETY_ENABLED = True
+SAFETY_ON_ERROR = "block"        # API down: "block" (skip alert, retry next scan) or "allow"
+SAFETY_UNSUPPORTED = "warn"      # chain with no checker: "warn" (alert with warning) or "block"
+SAFETY_CACHE_MINUTES = 15
+# RugCheck (Solana): block on any "danger" risk, plus "warn" risks containing these words
+RUGCHECK_BLOCK_WARN_WORDS = ["rug", "insider", "bundle", "single holder", "top 10", "freeze", "mint"]
+# GoPlus (EVM chains)
+GOPLUS_MAX_TAX = 0.10            # block buy/sell tax above 10%
+GOPLUS_MAX_TOP10_PCT = 0.40      # block if top-10 wallets (not contracts/locked) hold > 40%
+
+# Copycat filter: several different tokens using the same name within this window
+COPYCAT_WINDOW_HOURS = 24
+COPYCAT_BLOCK = True
+
+# One alert per token (no UPGRADE / STILL HOT buy alerts)
+ALERT_REPEATS = False
+
+# Take-profit follow-ups: notify when price is up this many % since the alert
+TRACK_PROFIT_MILESTONES = [50, 100, 200, 400]
+TRACK_POLL_MINUTES = 5           # how often to price-check recent alerts
+TRACK_ACTIVE_HOURS = 24          # stop polling alerts older than this

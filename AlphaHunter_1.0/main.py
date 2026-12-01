@@ -9,6 +9,8 @@ Usage:
     python main.py --watch --dry-run     # live scan, print alerts instead of sending
     python main.py --test-alert          # send one test message to Telegram
     python main.py --scorecard           # how did past alerts perform? (--send to Telegram)
+    python main.py --scorecard --details # one line per alert
+    python main.py --check-token solana <MINT> [--raw]   # run the rug check on one token
     python main.py --offline FILE.json   # scan saved pairs (no network)
     python main.py -v                    # also print first enriched coin
 """
@@ -54,7 +56,13 @@ def show_candidates(manager, coins, sent, top=5):
             status = "🔔 ALERTED"
         else:
             blockers = manager.blockers(coin)
-            status = "⏸ already alerted" if not blockers else "⛔ " + ", ".join(blockers)
+            safety = manager.safety.peek(coin) if manager.safety is not None else None
+            if blockers:
+                status = "⛔ " + ", ".join(blockers)
+            elif safety is not None and not safety.safe:
+                status = "🛑 " + "; ".join(safety.reasons[:3])
+            else:
+                status = "⏸ already alerted"
 
         print(
             f"   {coin['symbol'][:12]:<12} {coin['chain'][:8]:<8}"
@@ -70,8 +78,9 @@ def watch(scanner, notifier, interval, mode):
 
     from alerts.alert_manager import AlertManager
     from alerts.tracker import OutcomeTracker
+    from safety.checker import SafetyChecker
 
-    manager = AlertManager(notifier, mode=mode)
+    manager = AlertManager(notifier, mode=mode, safety=SafetyChecker())
     tracker = OutcomeTracker(notifier)
     rules = manager.rules
 
@@ -98,6 +107,7 @@ def watch(scanner, notifier, interval, mode):
 
         try:
             coins = scanner.download(show_report=False)
+            manager.observe(scanner.last_seen)
             sent = manager.process(coins)
             if failures:
                 print(f"[{stamp}] ✅ Connection back after {failures} failed scan(s)")
@@ -111,6 +121,7 @@ def watch(scanner, notifier, interval, mode):
                 for coin in sent:
                     tracker.record(coin)
                 tracker.update_peaks(coins)
+                tracker.poll()
                 for r, h, res in tracker.check_due():
                     print(f"[{stamp}] 📊 {r['symbol']} {h}h result: {res['pct']:+.1f}%")
             except Exception as error:
@@ -136,6 +147,34 @@ def watch(scanner, notifier, interval, mode):
         time.sleep(wait)
 
 
+def check_token(chain, address, raw=False):
+
+    from safety.checker import check_raw
+
+    chain = chain.lower()
+
+    try:
+        result, data = check_raw(chain, address)
+    except Exception as error:
+        print(f"❌ Rug check failed: {error.__class__.__name__}: {error}")
+        return
+
+    print(f"\nChain: {chain}\nToken: {address}\n")
+
+    if result.safe:
+        print(f"✅ WOULD ALLOW  {result.note}")
+    else:
+        print("🛑 WOULD BLOCK")
+        for reason in result.reasons:
+            print(f"   - {reason}")
+
+    if raw and data is not None:
+        print("\nRaw fields (for debugging the parser):")
+        for key, value in (data.items() if isinstance(data, dict) else []):
+            text = json.dumps(value, ensure_ascii=False, default=str)
+            print(f"   {key}: {text[:300]}{'…' if len(text) > 300 else ''}")
+
+
 def main():
 
     parser = argparse.ArgumentParser(description=f"{APP_NAME} scanner")
@@ -156,12 +195,20 @@ def main():
     parser.add_argument("--send", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--details", action="store_true",
                         help="with --scorecard: one line per alert")
+    parser.add_argument("--check-token", nargs=2, metavar=("CHAIN", "ADDRESS"),
+                        help="run the rug check on one token, e.g. --check-token solana <mint>")
+    parser.add_argument("--raw", action="store_true",
+                        help="with --check-token: also print the raw API fields")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args()
 
     print("=" * 50)
     print(f"🚀 {APP_NAME} v{VERSION}")
     print("=" * 50)
+
+    if args.check_token:
+        check_token(*args.check_token, raw=args.raw)
+        return
 
     if args.scorecard:
         from alerts.tracker import OutcomeTracker

@@ -18,7 +18,14 @@ import json
 import os
 import time
 
-from config import TRACK_CHECKPOINTS_HOURS, TRACK_FOLLOWUPS, TRACK_HISTORY_FILE
+from config import (
+    TRACK_CHECKPOINTS_HOURS,
+    TRACK_FOLLOWUPS,
+    TRACK_HISTORY_FILE,
+    TRACK_PROFIT_MILESTONES,
+    TRACK_POLL_MINUTES,
+    TRACK_ACTIVE_HOURS,
+)
 from core.analysis import normalize_pair
 
 
@@ -43,13 +50,16 @@ def _pct(now_price, base_price):
 class OutcomeTracker:
 
     def __init__(self, notifier=None, history_file=TRACK_HISTORY_FILE,
-                 checkpoints=TRACK_CHECKPOINTS_HOURS, price_lookup=None):
+                 checkpoints=TRACK_CHECKPOINTS_HOURS, price_lookup=None,
+                 milestones=TRACK_PROFIT_MILESTONES):
 
         self.notifier = notifier
         self.history_file = history_file
         self.checkpoints = sorted(checkpoints)
         self.price_lookup = price_lookup or dexscreener_prices
         self.records = self._load()
+        self.milestones = sorted(milestones)
+        self.last_poll = float("-inf")
 
     ####################################
     # Persistence
@@ -100,6 +110,7 @@ class OutcomeTracker:
             "peak_price": coin["price"],
             "checks": {},          # "1": {"pct": .., "price": .., "hours": ..}
             "missed": [],
+            "milestones": [],      # profit milestones already announced
             # snapshot of what the coin looked like at alert time (for learning)
             "features": {k: coin.get(k) for k in FEATURES},
         })
@@ -107,21 +118,71 @@ class OutcomeTracker:
         self._save()
 
     ####################################
-    # 2. Track peak from every scan (free, no extra API calls)
+    # 2. Every new price: update peak, announce profit milestones
     ####################################
 
-    def update_peaks(self, coins):
+    def _observe(self, r, price, now):
+        """Returns True if the record changed."""
 
+        if not price or not r["price"]:
+            return False
+
+        changed = False
+
+        if price > r["peak_price"]:
+            r["peak_price"] = price
+            changed = True
+
+        gain = _pct(price, r["price"])
+        done = r.setdefault("milestones", [])
+        reached = [m for m in self.milestones if gain >= m and m not in done]
+
+        if reached:
+            done.extend(reached)
+            changed = True
+            if TRACK_FOLLOWUPS and self.notifier:
+                self.notifier.send(format_milestone(r, max(reached), price, now))
+
+        return changed
+
+    def update_peaks(self, coins, now=None):
+        """Prices from the regular scan (free, no extra API calls)."""
+
+        now = time.time() if now is None else now
         latest = {(c.get("chain", ""), c["address"]): c["price"] for c in coins}
 
         changed = False
 
         for r in self.records:
-
             price = latest.get((r["chain"], r["address"]))
+            if price and self._observe(r, price, now):
+                changed = True
 
-            if price and price > r["peak_price"]:
-                r["peak_price"] = price
+        if changed:
+            self._save()
+
+    def poll(self, now=None):
+        """Price-check recent alerts every TRACK_POLL_MINUTES, even if they
+        dropped out of the scan feeds. Raises on lookup errors."""
+
+        now = time.time() if now is None else now
+
+        if now - self.last_poll < TRACK_POLL_MINUTES * 60:
+            return
+
+        active = [r for r in self.records if now - r["time"] <= TRACK_ACTIVE_HOURS * 3600]
+
+        self.last_poll = now
+
+        if not active:
+            return
+
+        prices = self.price_lookup(active)
+
+        changed = False
+
+        for r in active:
+            if self._observe(r, prices.get((r["chain"], r["address"])), now):
                 changed = True
 
         if changed:
@@ -181,7 +242,7 @@ class OutcomeTracker:
                 # token vanished from DexScreener: pool pulled / rugged
                 result = {"price": 0, "pct": -100.0, "hours": hours, "gone": True}
             else:
-                r["peak_price"] = max(r["peak_price"], price)
+                self._observe(r, price, now)
                 result = {"price": price, "pct": round(_pct(price, r["price"]), 1), "hours": hours}
 
             r["checks"][str(checkpoint)] = result
@@ -301,6 +362,28 @@ def format_followup(record, checkpoint, result):
 
     if record.get("url"):
         lines.append(f'<a href="{e(record["url"])}">DexScreener</a>')
+
+    return "\n".join(lines)
+
+
+def format_milestone(record, milestone, price, now):
+
+    e = html.escape
+
+    minutes = (now - record["time"]) / 60
+    elapsed = f"{minutes:.0f} min" if minutes < 120 else f"{minutes / 60:.1f}h"
+    multiple = price / record["price"] if record["price"] else 0
+
+    lines = [
+        f"🎯 <b>${e(record['symbol'])} +{milestone}% since alert</b> ({multiple:.1f}x)",
+        f"Alert ${record['price']:.10g} → now ${price:.10g} · {elapsed} after alert",
+        "Most new coins fall back later — consider taking some profit.",
+    ]
+
+    if record.get("url"):
+        lines.append(f'<a href="{e(record["url"])}">DexScreener</a>')
+
+    lines.append("⚠ Not financial advice.")
 
     return "\n".join(lines)
 
