@@ -63,23 +63,35 @@ def top10_pct(report):
 
     excluded = set()
 
+    def add(value):
+        # fields may be plain address strings OR nested account objects
+        if isinstance(value, str) and value:
+            excluded.add(value)
+        elif isinstance(value, dict):
+            for key in ("pubkey", "address", "owner", "mint"):
+                if isinstance(value.get(key), str) and value[key]:
+                    excluded.add(value[key])
+
     for market in report.get("markets") or []:
         if isinstance(market, dict):
-            for key in ("pubkey", "liquidityA", "liquidityB", "liquidityAAccount", "liquidityBAccount"):
-                if market.get(key):
-                    excluded.add(market[key])
+            for key in ("pubkey", "liquidityA", "liquidityB", "liquidityAAccount",
+                        "liquidityBAccount", "lp"):
+                add(market.get(key))
 
     known = report.get("knownAccounts") if isinstance(report.get("knownAccounts"), dict) else {}
 
     for address, info in known.items():
         if isinstance(info, dict) and str(info.get("type", "")).upper() in ("AMM", "LOCKER"):
-            excluded.add(address)
+            add(address)
+
+    def key(value):
+        return value if isinstance(value, str) else None
 
     real = [
         h for h in holders
         if isinstance(h, dict)
-        and h.get("address") not in excluded
-        and h.get("owner") not in excluded
+        and key(h.get("address")) not in excluded
+        and key(h.get("owner")) not in excluded
     ]
 
     return sum(_num(h.get("pct")) for h in real[:10])

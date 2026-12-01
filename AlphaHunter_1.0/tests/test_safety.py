@@ -58,6 +58,15 @@ class TestRugCheck(unittest.TestCase):
     def test_pool_excluded_from_top10(self):
         self.assertAlmostEqual(rugcheck.top10_pct(self.SUMI), 2.5)
 
+    def test_nested_market_accounts(self):
+        nested = {**self.SUMI, "markets": [{
+            "pubkey": "GSvAn",
+            "liquidityAAccount": {"pubkey": "DPohy", "owner": "GSvAn", "amount": 1},
+            "liquidityBAccount": {"pubkey": "SolVault", "owner": "GSvAn"},
+            "lp": {"lpLockedPct": 100},
+        }], "topHolders": self.SUMI["topHolders"] + [{"address": {"weird": 1}, "pct": 1}]}
+        self.assertAlmostEqual(rugcheck.top10_pct(nested), 3.5)
+
     def test_small_insiders_allowed(self):
         clean = {**self.SUMI, "insiderNetworks": [{"size": 3, "currentHolding": 9605512864621}]}
         safe, reasons, note = rugcheck.evaluate(clean)
