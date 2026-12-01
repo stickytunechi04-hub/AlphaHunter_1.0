@@ -12,7 +12,12 @@ they just aren't used. Verify live with:
 
 import requests
 
-from config import REQUEST_TIMEOUT, RUGCHECK_BLOCK_WARN_WORDS
+from config import (
+    REQUEST_TIMEOUT,
+    RUGCHECK_BLOCK_WARN_WORDS,
+    RUGCHECK_MAX_INSIDER_PCT,
+    RUGCHECK_MAX_TOP10_PCT,
+)
 
 URL = "https://api.rugcheck.xyz/v1/tokens/{}/report"
 
@@ -24,6 +29,60 @@ def fetch(mint):
     response.raise_for_status()
 
     return response.json()
+
+
+def _num(value):
+
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def insider_pct(report, token):
+    """% of supply currently held by linked insider wallet networks."""
+
+    supply = _num(token.get("supply"))
+    networks = report.get("insiderNetworks")
+
+    if not supply or not isinstance(networks, list):
+        return None
+
+    held = sum(_num(n.get("currentHolding")) for n in networks if isinstance(n, dict))
+
+    return held / supply * 100
+
+
+def top10_pct(report):
+    """% held by the 10 largest wallets, excluding pools, LP vaults and lockers."""
+
+    holders = report.get("topHolders")
+
+    if not isinstance(holders, list):
+        return None
+
+    excluded = set()
+
+    for market in report.get("markets") or []:
+        if isinstance(market, dict):
+            for key in ("pubkey", "liquidityA", "liquidityB", "liquidityAAccount", "liquidityBAccount"):
+                if market.get(key):
+                    excluded.add(market[key])
+
+    known = report.get("knownAccounts") if isinstance(report.get("knownAccounts"), dict) else {}
+
+    for address, info in known.items():
+        if isinstance(info, dict) and str(info.get("type", "")).upper() in ("AMM", "LOCKER"):
+            excluded.add(address)
+
+    real = [
+        h for h in holders
+        if isinstance(h, dict)
+        and h.get("address") not in excluded
+        and h.get("owner") not in excluded
+    ]
+
+    return sum(_num(h.get("pct")) for h in real[:10])
 
 
 def evaluate(report):
@@ -65,9 +124,21 @@ def evaluate(report):
 
     insiders = report.get("graphInsidersDetected")
 
+    held_by_insiders = insider_pct(report, token)
+    if held_by_insiders is not None and held_by_insiders > RUGCHECK_MAX_INSIDER_PCT:
+        reasons.append(f"insider wallet networks hold {held_by_insiders:.0f}% of supply")
+
+    top10 = top10_pct(report)
+    if top10 is not None and top10 > RUGCHECK_MAX_TOP10_PCT:
+        reasons.append(f"top-10 wallets hold {top10:.0f}% (excl. pools)")
+
     score = report.get("score_normalised", report.get("score"))
 
     note_parts = [f"score {score}"] if score is not None else []
+    if held_by_insiders is not None:
+        note_parts.append(f"insiders {held_by_insiders:.0f}%")
+    if top10 is not None:
+        note_parts.append(f"top10 {top10:.0f}%")
     if isinstance(insiders, (int, float)) and insiders > 0:
         note_parts.append(f"{int(insiders)} insider wallets")
     if not reasons:

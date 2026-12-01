@@ -31,6 +31,44 @@ class TestRugCheck(unittest.TestCase):
     def test_rugged_flag(self):
         self.assertFalse(rugcheck.evaluate({"rugged": True})[0])
 
+    # shape taken from the real RugCheck report for SUMI (rugged 2026-11-30)
+    SUMI = {
+        "token": {"mintAuthority": None, "freezeAuthority": None, "supply": 960551286462188},
+        "topHolders": [
+            {"address": "DPohy", "owner": "GSvAn", "pct": 92.9},      # the pool vault
+            {"address": "W1", "owner": "O1", "pct": 1.5},
+            {"address": "W2", "owner": "O2", "pct": 1.0},
+        ],
+        "markets": [{"pubkey": "GSvAn", "liquidityA": "DPohy", "marketType": "pump_fun_amm"}],
+        "knownAccounts": {"GSvAn": {"name": "Pump Fun AMM", "type": "AMM"}},
+        "risks": [],
+        "score_normalised": 32,
+        "graphInsidersDetected": 102,
+        "insiderNetworks": [
+            {"size": 98, "currentHolding": 557221414902214},
+            {"size": 4, "currentHolding": 17233652007285},
+        ],
+    }
+
+    def test_insider_network_blocks(self):
+        safe, reasons, _ = rugcheck.evaluate(self.SUMI)
+        self.assertFalse(safe)
+        self.assertIn("insider wallet networks hold 60% of supply", reasons)
+
+    def test_pool_excluded_from_top10(self):
+        self.assertAlmostEqual(rugcheck.top10_pct(self.SUMI), 2.5)
+
+    def test_small_insiders_allowed(self):
+        clean = {**self.SUMI, "insiderNetworks": [{"size": 3, "currentHolding": 9605512864621}]}
+        safe, reasons, note = rugcheck.evaluate(clean)
+        self.assertTrue(safe, reasons)
+        self.assertIn("insiders 1%", note)
+
+    def test_whale_wallets_block(self):
+        whales = {**self.SUMI, "insiderNetworks": [],
+                  "topHolders": self.SUMI["topHolders"] + [{"address": f"X{i}", "pct": 8} for i in range(5)]}
+        self.assertTrue(any("top-10" in r for r in rugcheck.evaluate(whales)[1]))
+
     def test_garbage_does_not_crash(self):
         self.assertFalse(rugcheck.evaluate(None)[0])
         self.assertTrue(rugcheck.evaluate({"risks": "nonsense", "token": 5})[0])

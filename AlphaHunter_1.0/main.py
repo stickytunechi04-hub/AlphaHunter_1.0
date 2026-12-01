@@ -161,6 +161,13 @@ def check_token(chain, address, raw=False):
 
     print(f"\nChain: {chain}\nToken: {address}\n")
 
+    if chain == "solana" and isinstance(data, dict):
+        from safety.rugcheck import insider_pct, top10_pct
+        token = data.get("token") if isinstance(data.get("token"), dict) else {}
+        ins, top = insider_pct(data, token), top10_pct(data)
+        print(f"Insider networks hold: {'?' if ins is None else f'{ins:.1f}%'} of supply")
+        print(f"Top-10 wallets (excl. pools): {'?' if top is None else f'{top:.1f}%'}\n")
+
     if result.safe:
         print(f"✅ WOULD ALLOW  {result.note}")
     else:

@@ -67,6 +67,8 @@ SAFETY_UNSUPPORTED = "warn"      # chain with no checker: "warn" (alert with war
 SAFETY_CACHE_MINUTES = 15
 # RugCheck (Solana): block on any "danger" risk, plus "warn" risks containing these words
 RUGCHECK_BLOCK_WARN_WORDS = ["rug", "insider", "bundle", "single holder", "top 10", "freeze", "mint"]
+RUGCHECK_MAX_INSIDER_PCT = 20   # block if linked insider wallet networks hold > 20% of supply
+RUGCHECK_MAX_TOP10_PCT = 35     # block if top-10 real wallets (not pools/lockers) hold > 35%
 # GoPlus (EVM chains)
 GOPLUS_MAX_TAX = 0.10            # block buy/sell tax above 10%
 GOPLUS_MAX_TOP10_PCT = 0.40      # block if top-10 wallets (not contracts/locked) hold > 40%
