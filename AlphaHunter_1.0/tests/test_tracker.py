@@ -103,6 +103,31 @@ class TestTracker(unittest.TestCase):
         self.assertEqual(lookups, [1])                       # only the recent alert
         self.assertIn("+100% since alert", self.n.messages[-1])
 
+    def test_shadow_is_silent_and_separate(self):
+        t = self.make({("solana", "A1"): 3.0, ("solana", "S1"): 0.05})
+        t.record(coin("A1"), now=0)
+        t.record(coin("S1"), now=0, kind="blocked_safety", note="insiders 60%")
+        self.assertTrue(t.tracked(coin("S1")))
+        t.update_peaks([coin("S1", price=9.0)], now=60)    # shadow milestone: no message
+        self.assertEqual(self.n.messages, [])
+        t.check_due(now=1 * H)
+        self.assertEqual(len(self.n.messages), 2)     # A1 only: one +200% milestone + 1h check
+        self.assertTrue(all("since alert" in m or "1h check" in m for m in self.n.messages))
+        card = t.scorecard()
+        self.assertIn("1 alerts tracked", card)
+        self.assertIn("Shadow — 1 coins BLOCKED", card)
+        self.assertIn("Blocked by rug check (1)", card)
+        self.assertIn("1 rugged", card)                       # -95% counts as rugged
+        self.assertIn("👻RUGCHK", t.details())
+        self.assertIn("[insiders 60%]", t.details())
+
+    def test_old_records_without_kind_are_alerts(self):
+        t = self.make({})
+        t.records.append({"time": 0, "symbol": "OLD", "chain": "solana", "address": "Z",
+                          "reason": "NEW", "grade": "B", "score": 60, "price": 1.0,
+                          "peak_price": 1.0, "checks": {}, "missed": []})
+        self.assertIn("1 alerts tracked", t.scorecard())
+
     def test_followup_escapes_html(self):
         r = dict(symbol="<x>", reason="NEW", grade="A", score=70, price=1.0,
                  peak_price=1.0, url="")

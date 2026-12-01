@@ -92,11 +92,15 @@ class OutcomeTracker:
     # 1. Record an alert
     ####################################
 
-    def record(self, coin, now=None):
+    def record(self, coin, now=None, kind="alert", note=""):
+        """kind: "alert" (sent to Telegram) or a shadow kind such as
+        "blocked_safety" / "blocked_copycat" (tracked silently)."""
 
         now = time.time() if now is None else now
 
         self.records.append({
+            "kind": kind,
+            "note": note,
             "time": now,
             "symbol": coin["symbol"],
             "chain": coin.get("chain", ""),
@@ -116,6 +120,18 @@ class OutcomeTracker:
         })
 
         self._save()
+
+    def tracked(self, coin):
+        """Is this token already tracked (alerted or shadowed)?"""
+
+        key = (coin.get("chain", ""), coin["address"])
+
+        return any((r["chain"], r["address"]) == key for r in self.records)
+
+    @staticmethod
+    def is_alert(record):
+
+        return record.get("kind", "alert") == "alert"
 
     ####################################
     # 2. Every new price: update peak, announce profit milestones
@@ -140,7 +156,7 @@ class OutcomeTracker:
         if reached:
             done.extend(reached)
             changed = True
-            if TRACK_FOLLOWUPS and self.notifier:
+            if TRACK_FOLLOWUPS and self.notifier and self.is_alert(r):
                 self.notifier.send(format_milestone(r, max(reached), price, now))
 
         return changed
@@ -248,7 +264,7 @@ class OutcomeTracker:
             r["checks"][str(checkpoint)] = result
             done.append((r, checkpoint, result))
 
-            if TRACK_FOLLOWUPS and self.notifier:
+            if TRACK_FOLLOWUPS and self.notifier and self.is_alert(r):
                 self.notifier.send(format_followup(r, checkpoint, result))
 
         self._save()
@@ -259,40 +275,48 @@ class OutcomeTracker:
     # 4. Scorecard
     ####################################
 
-    def scorecard(self):
+    def _stats(self, records, indent=""):
 
-        lines = [f"📊 AlphaHunter scorecard — {len(self.records)} alerts tracked"]
+        lines = []
 
         for h in self.checkpoints:
 
-            results = [r["checks"][str(h)]["pct"] for r in self.records if str(h) in r["checks"]]
+            results = [r["checks"][str(h)]["pct"] for r in records if str(h) in r["checks"]]
 
             if not results:
-                lines.append(f"{h}h: no results yet")
+                lines.append(f"{indent}{h}h: no results yet")
                 continue
 
             wins = sum(p > 0 for p in results)
             avg = sum(results) / len(results)
-            best = max(results)
-            worst = min(results)
+            rugs = sum(p <= -90 for p in results)
 
             lines.append(
-                f"{h}h: {len(results)} checked · {wins} up / {len(results) - wins} down "
-                f"({wins / len(results):.0%} win) · avg {avg:+.1f}% · best {best:+.0f}% · worst {worst:+.0f}%"
+                f"{indent}{h}h: {len(results)} checked · {wins} up / {len(results) - wins} down "
+                f"({wins / len(results):.0%} win) · avg {avg:+.1f}% · "
+                f"best {max(results):+.0f}% · worst {min(results):+.0f}% · {rugs} rugged (≤-90%)"
             )
 
-        peaks = [_pct(r["peak_price"], r["price"]) for r in self.records if r["price"]]
+        peaks = [_pct(r["peak_price"], r["price"]) for r in records if r["price"]]
 
         if peaks:
-            hit_2x = sum(p >= 100 for p in peaks)
-            hit_50 = sum(p >= 50 for p in peaks)
             lines.append(
-                f"Peak seen after alert: avg {sum(peaks) / len(peaks):+.0f}% · "
-                f"{hit_50} hit +50% · {hit_2x} hit 2x"
+                f"{indent}Peak seen: avg {sum(peaks) / len(peaks):+.0f}% · "
+                f"{sum(p >= 50 for p in peaks)} hit +50% · {sum(p >= 100 for p in peaks)} hit 2x"
             )
 
+        return lines
+
+    def scorecard(self):
+
+        alerts = [r for r in self.records if self.is_alert(r)]
+        shadow = [r for r in self.records if not self.is_alert(r)]
+
+        lines = [f"📊 AlphaHunter scorecard — {len(alerts)} alerts tracked"]
+        lines += self._stats(alerts)
+
         by_grade = {}
-        for r in self.records:
+        for r in alerts:
             if "24" in r["checks"]:
                 by_grade.setdefault(r["grade"], []).append(r["checks"]["24"]["pct"])
 
@@ -300,12 +324,32 @@ class OutcomeTracker:
             parts = [f"{g}: {sum(v) / len(v):+.0f}% (n={len(v)})" for g, v in sorted(by_grade.items())]
             lines.append("24h avg by grade: " + " · ".join(parts))
 
+        if shadow:
+            lines.append("")
+            lines.append(f"👻 Shadow — {len(shadow)} coins BLOCKED (not alerted), tracked silently")
+            labels = {"blocked_safety": "🛡 Blocked by rug check", "blocked_copycat": "👯 Blocked as copycat"}
+            for kind in sorted({r["kind"] for r in shadow}):
+                group = [r for r in shadow if r["kind"] == kind]
+                lines.append(f"{labels.get(kind, kind)} ({len(group)}):")
+                lines += self._stats(group, indent="   ")
+            lines.append("If blocked coins do WORSE than alerts, the filters are working.")
+
         return "\n".join(lines)
 
 
     ####################################
     # 5. Per-alert breakdown
     ####################################
+
+    @staticmethod
+    def _what(r):
+
+        kind = r.get("kind", "alert")
+
+        if kind == "alert":
+            return r["reason"][:9]
+
+        return {"blocked_safety": "👻RUGCHK", "blocked_copycat": "👻COPY"}.get(kind, "👻" + kind[:7])
 
     def details(self):
 
@@ -315,7 +359,7 @@ class OutcomeTracker:
                 return "missed" if h in record["missed"] else "-"
             return "GONE" if c.get("gone") else f"{c['pct']:+.0f}%"
 
-        head = f"{'time':<11} {'symbol':<12} {'chain':<8} {'why':<9} {'gr':<2} {'sc':>3} " \
+        head = f"{'time':<11} {'symbol':<12} {'chain':<8} {'what':<9} {'gr':<2} {'sc':>3} " \
                + " ".join(f"{str(h) + 'h':>7}" for h in self.checkpoints) + f" {'peak':>6}  address"
         lines = [head, "-" * len(head)]
 
@@ -323,10 +367,11 @@ class OutcomeTracker:
             peak = _pct(r["peak_price"], r["price"]) or 0
             stamp = time.strftime("%m-%d %H:%M", time.localtime(r["time"]))
             lines.append(
-                f"{stamp:<11} {r['symbol'][:12]:<12} {r['chain'][:8]:<8} {r['reason'][:9]:<9} "
+                f"{stamp:<11} {r['symbol'][:12]:<12} {r['chain'][:8]:<8} {self._what(r):<9} "
                 f"{r['grade']:<2} {r['score']:>3} "
                 + " ".join(f"{cell(r, h):>7}" for h in self.checkpoints)
                 + f" {peak:>+5.0f}%  {r['address']}"
+                + (f"  [{r['note']}]" if r.get("note") else "")
             )
 
         return "\n".join(lines)

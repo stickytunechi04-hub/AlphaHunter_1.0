@@ -63,6 +63,17 @@ class TestAlertManager(unittest.TestCase):
         self.assertEqual([c["address"] for c in sent], ["B2"])
         self.assertIn("RugCheck OK", self.n.messages[-1])
 
+    def test_shadow_candidates(self):
+        verdicts = {"A1": SafetyResult(False, ["insiders 60%"]),
+                    "B2": SafetyResult(False, ["rug check unavailable"], status="error")}
+        m = AlertManager(self.n, state_file=None, safety=lambda c: verdicts[c["address"]])
+        m.observe([coin("C3", symbol="DUP"), coin("D4", symbol="DUP")], now=1)
+        m.process([coin("A1"), coin("B2"), coin("C3", symbol="DUP"),
+                   coin("E5", symbol="LOW", score=10)], now=1)
+        kinds = {c["address"]: k for c, k, _ in m.shadow}
+        self.assertEqual(kinds, {"A1": "blocked_safety", "C3": "blocked_copycat"})
+        self.assertEqual(self.n.messages, [])        # nothing alerted
+
     def test_safety_error_blocks_then_retries(self):
         calls = []
 

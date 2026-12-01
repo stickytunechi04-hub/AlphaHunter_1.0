@@ -56,6 +56,7 @@ class AlertManager:
         self.state_file = state_file
         self.state = self._load()
         self.safety = safety          # callable(coin) -> SafetyResult, or None
+        self.shadow = []              # filled by process()
         self.names = {}               # symbol -> {token_key: last_seen}
 
     ####################################
@@ -209,8 +210,18 @@ class AlertManager:
         now = time.time() if now is None else now
 
         sent = []
+        self.shadow = []       # (coin, kind, note): good coins stopped only by a filter
 
         for coin in coins:
+
+            # copycat is the ONLY thing stopping this coin -> shadow-track it
+            blockers = self.blockers(coin)
+            if (
+                blockers
+                and all(b.startswith("copycat") for b in blockers)
+                and self._key(coin) not in self.state
+            ):
+                self.shadow.append((coin, "blocked_copycat", blockers[0]))
 
             if len(sent) >= ALERT_MAX_PER_SCAN:
                 break
@@ -224,6 +235,8 @@ class AlertManager:
             if self.safety is not None:
                 result = self.safety(coin)
                 if not result.safe:
+                    if result.status != "error":       # API down is not a verdict
+                        self.shadow.append((coin, "blocked_safety", "; ".join(result.reasons[:2])))
                     continue
                 coin["safety_note"] = result.note
 

@@ -81,6 +81,12 @@ python main.py --scorecard --send   # also post it to Telegram
 python main.py --scorecard --details   # one line per alert
 ```
 
+**Shadow tracking:** coins that passed every score/quality rule but were stopped
+only by the rug check or the copycat filter are tracked silently (no Telegram)
+and shown separately in the scorecard as 👻. If blocked coins do worse than the
+alerts, the filters are earning their keep. (Coins blocked because the rug-check
+API was unreachable are not shadow-tracked.)
+
 If the PC was off when a check was due, the earlier missed checks are skipped
 and only the latest one runs, labelled with the real time since the alert.
 

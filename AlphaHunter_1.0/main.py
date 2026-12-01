@@ -120,6 +120,10 @@ def watch(scanner, notifier, interval, mode):
             try:
                 for coin in sent:
                     tracker.record(coin)
+                for coin, kind, note in manager.shadow:
+                    if not tracker.tracked(coin):
+                        tracker.record(coin, kind=kind, note=note)
+                        print(f"[{stamp}] 👻 Shadow-tracking {coin['symbol']} ({note})")
                 tracker.update_peaks(coins)
                 tracker.poll()
                 for r, h, res in tracker.check_due():
