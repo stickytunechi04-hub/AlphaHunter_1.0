@@ -5,6 +5,7 @@ AlphaHunter API Manager
 """
 
 from api.dexscreener import latest_profiles, market_data
+from api.geckoterminal import trending_addresses
 from config import MAX_PAIRS
 
 
@@ -28,6 +29,18 @@ def fetch_pairs():
 
         seen.add(address)
         addresses.append(address)
+
+    ########################################
+    # GeckoTerminal trending (older coins that are moving)
+    ########################################
+
+    try:
+        for address in trending_addresses():
+            if address not in seen:
+                seen.add(address)
+                addresses.append(address)
+    except Exception as error:
+        print(f"⚠ GeckoTerminal skipped: {error}")
 
     ########################################
     # Batched market lookups

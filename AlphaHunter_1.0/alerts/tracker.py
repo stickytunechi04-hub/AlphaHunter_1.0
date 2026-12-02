@@ -25,6 +25,7 @@ from config import (
     TRACK_PROFIT_MILESTONES,
     TRACK_POLL_MINUTES,
     TRACK_ACTIVE_HOURS,
+    TRADE_COST_PCT,
 )
 from core.analysis import normalize_pair
 
@@ -101,6 +102,8 @@ class OutcomeTracker:
         self.records.append({
             "kind": kind,
             "note": note,
+            "strategy": coin.get("strategy", "launch"),
+            "notified": bool(coin.get("notified", True)) and kind == "alert",
             "time": now,
             "symbol": coin["symbol"],
             "chain": coin.get("chain", ""),
@@ -135,6 +138,12 @@ class OutcomeTracker:
 
         return record.get("kind", "alert") == "alert"
 
+    @staticmethod
+    def wants_followups(record):
+        """Only alerts that actually went to Telegram get follow-ups."""
+
+        return record.get("kind", "alert") == "alert" and record.get("notified", True)
+
     ####################################
     # 2. Every new price: update peak, announce profit milestones
     ####################################
@@ -167,7 +176,7 @@ class OutcomeTracker:
             for m in reached:
                 times[str(m)] = now
             changed = True
-            if TRACK_FOLLOWUPS and self.notifier and self.is_alert(r):
+            if TRACK_FOLLOWUPS and self.notifier and self.wants_followups(r):
                 self.notifier.send(format_milestone(r, max(reached), price, now))
 
         return changed
@@ -275,7 +284,7 @@ class OutcomeTracker:
             r["checks"][str(checkpoint)] = result
             done.append((r, checkpoint, result))
 
-            if TRACK_FOLLOWUPS and self.notifier and self.is_alert(r):
+            if TRACK_FOLLOWUPS and self.notifier and self.wants_followups(r):
                 self.notifier.send(format_followup(r, checkpoint, result))
 
         self._save()
@@ -375,15 +384,18 @@ class OutcomeTracker:
 
         return rules
 
-    def exit_report(self, stake=100):
+    def exit_report(self, stake=100, strategy=None, cost=TRADE_COST_PCT):
 
-        alerts = [r for r in self.records if self.is_alert(r) and r["reason"] == "NEW"]
+        alerts = [r for r in self.records if self.is_alert(r) and r["reason"] == "NEW"
+                  and (strategy is None or r.get("strategy", "launch") == strategy)]
 
-        lines = [f"💰 Exit simulator — ${stake} on every NEW alert (repeats ignored, no fees/slippage)"]
+        lines = [f"💰 Exit simulator — ${stake} per NEW alert, after {cost:g}% fees+slippage per trade"]
 
         best = None
 
         for name, returns, approx in self.simulate_exits(alerts):
+
+            returns = [x - cost for x in returns]
 
             if not returns:
                 lines.append(f"   {name:<34} not enough results yet")
@@ -415,17 +427,34 @@ class OutcomeTracker:
         alerts = [r for r in self.records if self.is_alert(r)]
         shadow = [r for r in self.records if not self.is_alert(r)]
 
+        names = {"survivor": "🏛 SURVIVOR strategy (older coins)",
+                 "launch": "🚀 LAUNCH strategy (new coins)"}
+
         lines = [f"📊 AlphaHunter scorecard — {len(alerts)} alerts tracked"]
-        lines += self._stats(alerts)
 
-        by_grade = {}
-        for r in alerts:
-            if "24" in r["checks"]:
-                by_grade.setdefault(r["grade"], []).append(r["checks"]["24"]["pct"])
+        for strategy in ("survivor", "launch"):
 
-        if by_grade:
-            parts = [f"{g}: {sum(v) / len(v):+.0f}% (n={len(v)})" for g, v in sorted(by_grade.items())]
-            lines.append("24h avg by grade: " + " · ".join(parts))
+            group = [r for r in alerts if r.get("strategy", "launch") == strategy]
+
+            lines.append("")
+            lines.append(f"{names[strategy]} — {len(group)} alerts")
+
+            if not group:
+                lines.append("   no alerts yet")
+                continue
+
+            lines += self._stats(group, indent="   ")
+
+            by_grade = {}
+            for r in group:
+                if "24" in r["checks"]:
+                    by_grade.setdefault(r["grade"], []).append(r["checks"]["24"]["pct"])
+
+            if by_grade and strategy == "launch":
+                parts = [f"{g}: {sum(v) / len(v):+.0f}% (n={len(v)})" for g, v in sorted(by_grade.items())]
+                lines.append("   24h avg by grade: " + " · ".join(parts))
+
+            lines += ["   " + l for l in self.exit_report(strategy=strategy).splitlines()]
 
         lines.append("")
         if not shadow:
@@ -441,9 +470,6 @@ class OutcomeTracker:
                 lines += self._stats(group, indent="   ")
             lines.append("If blocked coins do WORSE than alerts, the filters are working.")
 
-        lines.append("")
-        lines.append(self.exit_report())
-
         return "\n".join(lines)
 
 
@@ -457,7 +483,8 @@ class OutcomeTracker:
         kind = r.get("kind", "alert")
 
         if kind == "alert":
-            return r["reason"][:9]
+            prefix = "🏛" if r.get("strategy") == "survivor" else ""
+            return (prefix + r["reason"])[:9]
 
         return {"blocked_safety": "👻RUGCHK", "blocked_copycat": "👻COPY"}.get(kind, "👻" + kind[:7])
 

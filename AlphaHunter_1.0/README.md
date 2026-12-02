@@ -3,6 +3,18 @@
 Scans new DexScreener tokens, scores them with 10 intelligence engines,
 and sends **live Telegram alerts** for the strongest setups.
 
+## Strategies
+
+| Strategy | Coins | Telegram |
+|---|---|---|
+| 🏛 **survivor** | survived the rug phase: ≥3 days old, ≥$100K liquidity, $250K–$100M mcap, ≥100 trades/h, net buying, +3–40% 1h, 0–150% 24h, not dropping now, passes rug check | yes (`STRATEGY_NOTIFY`) |
+| 🚀 **launch** | the original brand-new-coin strategy | silent paper tracking (it lost money in testing) |
+
+Coins come from DexScreener feeds **plus GeckoTerminal trending pools** (Solana, Base, BSC, Ethereum).
+The scorecard reports each strategy separately; the exit simulator deducts
+`TRADE_COST_PCT` (3%) per round trip. **Paper-trade until the survivor scorecard is
+positive over 30+ alerts after costs.**
+
 ## Setup (once)
 
 ```bash

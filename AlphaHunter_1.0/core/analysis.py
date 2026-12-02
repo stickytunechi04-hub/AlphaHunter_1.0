@@ -24,6 +24,8 @@ def normalize_pair(pair):
 
     h1 = as_dict(txns.get("h1"))
 
+    h24 = as_dict(txns.get("h24"))
+
     boosts = as_dict(pair.get("boosts"))
 
     info = as_dict(pair.get("info"))
@@ -65,6 +67,8 @@ def normalize_pair(pair):
         # Market
         "liquidity": to_float(liquidity.get("usd")),
         "volume": to_float(volume.get("h24")),
+        "volume_1h": to_float(volume.get("h1")),
+        "volume_6h": to_float(volume.get("h6")),
         "fdv": to_float(pair.get("fdv")),
         "market_cap": to_float(pair.get("marketCap")),
 
@@ -74,6 +78,7 @@ def normalize_pair(pair):
         # Price movement
         "price_change_5m": to_float(price_change.get("m5")),
         "price_change_1h": to_float(price_change.get("h1")),
+        "price_change_6h": to_float(price_change.get("h6")),
         "price_change_24h": to_float(price_change.get("h24")),
 
         # Transactions
@@ -82,6 +87,9 @@ def normalize_pair(pair):
 
         "buys_1h": to_int(h1.get("buys")),
         "sells_1h": to_int(h1.get("sells")),
+
+        "buys_24h": to_int(h24.get("buys")),
+        "sells_24h": to_int(h24.get("sells")),
 
         # Dex boosts
         "boosts": to_int(boosts.get("active")),

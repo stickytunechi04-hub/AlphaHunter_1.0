@@ -19,6 +19,8 @@ Max ALERT_MAX_PER_TOKEN alerts per token.
 
 import html
 import json
+
+from strategies import survivor
 import os
 import time
 
@@ -45,13 +47,16 @@ GRADES = ["S+", "S", "A+", "A", "B+", "B", "C", "D", "F"]
 
 class AlertManager:
 
-    def __init__(self, notifier, state_file=ALERT_STATE_FILE, mode=ALERT_MODE, safety=None):
+    def __init__(self, notifier, state_file=ALERT_STATE_FILE, mode=ALERT_MODE, safety=None,
+                 strategy="launch", notify=True):
 
         if mode not in ALERT_MODES:
             raise ValueError(f"Unknown alert mode {mode!r}: choose {', '.join(ALERT_MODES)}")
 
         self.mode = mode
         self.rules = ALERT_MODES[mode]
+        self.strategy = strategy      # "launch" or "survivor"
+        self.notify = notify          # False = track silently (paper only)
         self.notifier = notifier
         self.state_file = state_file
         self.state = self._load()
@@ -78,7 +83,7 @@ class AlertManager:
         for coin in coins:
             name = self._name(coin)
             if name:
-                self.names.setdefault(name, {})[self._key(coin)] = now
+                self.names.setdefault(name, {})[self._name_key(coin)] = now
 
         for name in list(self.names):
             seen = {k: t for k, t in self.names[name].items() if t >= cutoff}
@@ -125,6 +130,12 @@ class AlertManager:
 
     def blockers(self, coin):
         """Why a coin does NOT qualify (empty list = qualifies)."""
+
+        if self.strategy == "survivor":
+            out = survivor.blockers(coin)
+            if COPYCAT_BLOCK and self.copies(coin) > 1:
+                out.append(f"copycat name ({self.copies(coin)} tokens called {coin['symbol']})")
+            return out
 
         r = self.rules
         out = []
@@ -197,8 +208,13 @@ class AlertManager:
 
         return False, ""
 
-    @staticmethod
-    def _key(coin):
+    def _key(self, coin):
+
+        key = f"{coin.get('chain', '')}:{coin['address']}"
+
+        return key if self.strategy == "launch" else f"{self.strategy}|{key}"
+
+    def _name_key(self, coin):
 
         return f"{coin.get('chain', '')}:{coin['address']}"
 
@@ -214,6 +230,11 @@ class AlertManager:
         self.shadow = []       # (coin, kind, note): good coins stopped only by a filter
         self.safety_log = []   # (coin, SafetyResult) for every rug check this scan
 
+        if self.strategy == "survivor":
+            for coin in coins:
+                coin["survivor_score"] = survivor.score(coin, now)
+            coins = sorted(coins, key=lambda c: c["survivor_score"], reverse=True)
+
         for coin in coins:
 
             # copycat is the ONLY thing stopping this coin -> shadow-track it
@@ -223,7 +244,7 @@ class AlertManager:
                 and all(b.startswith("copycat") for b in blockers)
                 and self._key(coin) not in self.state
             ):
-                self.shadow.append((coin, "blocked_copycat", blockers[0]))
+                self.shadow.append((dict(coin, strategy=self.strategy), "blocked_copycat", blockers[0]))
 
             if len(sent) >= ALERT_MAX_PER_SCAN:
                 break
@@ -239,11 +260,20 @@ class AlertManager:
                 self.safety_log.append((coin, result))
                 if not result.safe:
                     if result.status != "error":       # API down is not a verdict
-                        self.shadow.append((coin, "blocked_safety", "; ".join(result.reasons[:2])))
+                        self.shadow.append((dict(coin, strategy=self.strategy), "blocked_safety",
+                                            "; ".join(result.reasons[:2])))
                     continue
-                coin["safety_note"] = result.note
 
-            if self.notifier.send(format_alert(coin, reason)):
+            coin = dict(coin, alert_reason=reason, strategy=self.strategy, notified=self.notify,
+                        safety_note=result.note if self.safety is not None else "")
+
+            delivered = (
+                self.notifier.send(format_alert(coin, reason))
+                if self.notify and self.notifier is not None
+                else True                     # silent paper alert
+            )
+
+            if delivered:
 
                 previous = self.state.get(self._key(coin), {})
 
@@ -256,7 +286,6 @@ class AlertManager:
                     "count": previous.get("count", 0) + 1,
                 }
 
-                coin["alert_reason"] = reason
                 sent.append(coin)
 
         if sent:
@@ -299,6 +328,30 @@ def _age(pair_created, now=None):
 def format_alert(coin, reason="NEW"):
 
     e = html.escape
+
+    if coin.get("strategy") == "survivor":
+        from strategies.survivor import age_hours
+        age = age_hours(coin)
+        head = [
+            f"🏛 <b>SURVIVOR</b>  score {coin.get('survivor_score', '?')}  [{reason}]",
+            f"<b>${e(coin['symbol'])}</b> — {e(coin.get('name', ''))}  ({e(coin.get('chain', ''))})",
+            f"Age: {age / 24:.1f} days" if age else "Age: ?",
+            "",
+            f"Price: ${coin['price']:.10g}",
+            f"MCap: {_money(coin.get('market_cap') or coin['fdv'])}   Liq: {_money(coin['liquidity'])}",
+            f"Vol 24h: {_money(coin['volume'])}",
+            f"5m: {coin['price_change_5m']:+.1f}%   1h: {coin['price_change_1h']:+.1f}%   "
+            f"24h: {coin['price_change_24h']:+.1f}%",
+            f"Buys/Sells 1h: {coin['buys_1h']}/{coin['sells_1h']}",
+            "",
+            f"<code>{e(coin['address'])}</code>",
+        ]
+        if coin.get("url"):
+            head.append(f'<a href="{e(coin["url"])}">DexScreener</a>')
+        if coin.get("safety_note"):
+            head.append(e(coin["safety_note"]))
+        head.append("\n🧪 Paper-trading phase: not proven yet. Not financial advice.")
+        return "\n".join(head)
 
     lines = [
         f"<b>{e(coin['verdict'])}</b>  [{reason}]",

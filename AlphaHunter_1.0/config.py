@@ -84,3 +84,34 @@ ALERT_REPEATS = False
 TRACK_PROFIT_MILESTONES = [50, 100, 200, 400]
 TRACK_POLL_MINUTES = 5           # how often to price-check recent alerts
 TRACK_ACTIVE_HOURS = 24          # stop polling alerts older than this
+
+# =========================================
+# Strategies
+# =========================================
+# "launch"   = original strategy: brand-new coins from DexScreener feeds
+# "survivor" = coins that already survived the rug phase (older, deep liquidity)
+STRATEGY_NOTIFY = {
+    "launch": False,     # tracked silently (paper only) — it lost money in testing
+    "survivor": True,    # sent to Telegram, tagged SURVIVOR
+}
+
+SURVIVOR = {
+    "min_age_hours": 72,          # 3 days: most rugs happen in the first hours
+    "min_liquidity": 100_000,
+    "min_mcap": 250_000,
+    "max_mcap": 100_000_000,
+    "min_depth": 0.05,            # liquidity / market cap
+    "min_volume_24h": 100_000,
+    "min_trades_1h": 100,         # buys + sells
+    "min_buy_ratio_1h": 1.0,      # buys / sells must be above this
+    "change_1h": (3, 40),         # healthy climb, not a vertical spike
+    "change_24h": (0, 150),
+    "min_change_5m": -3,          # not dumping right now
+}
+
+# GeckoTerminal trending pools (free, no key, ~30 calls/min limit)
+GECKO_NETWORKS = ["solana", "base", "bsc", "eth"]
+GECKO_REFRESH_SECONDS = 120
+
+# Exit simulator: estimated fees + slippage per round trip (buy + sell), in %
+TRADE_COST_PCT = 3.0

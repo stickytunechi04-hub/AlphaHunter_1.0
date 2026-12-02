@@ -1,0 +1,143 @@
+import time
+import unittest
+
+from alerts.alert_manager import AlertManager
+from alerts.tracker import OutcomeTracker
+from api import geckoterminal
+from strategies import survivor
+
+NOW = time.time()
+
+
+def coin(addr="S1", symbol="OLDIE", days=10, liq=300_000, mcap=3_000_000, vol=2_000_000,
+         buys=400, sells=250, m5=1.0, h1=12.0, h24=35.0, chain="solana"):
+    return dict(address=addr, symbol=symbol, name=symbol, chain=chain, url="u", pair_address="P",
+                pair_created=int((NOW - days * 86400) * 1000), liquidity=liq, market_cap=mcap,
+                fdv=mcap, volume=vol, buys_1h=buys, sells_1h=sells, buys_5m=10, sells_5m=5,
+                price_change_5m=m5, price_change_1h=h1, price_change_24h=h24, price=1.0,
+                final_score=40, confidence=40, risk_score=5, grade="D", conviction_score=10,
+                verdict="x")
+
+
+class FakeNotifier:
+    def __init__(self):
+        self.messages = []
+
+    def send(self, text):
+        self.messages.append(text)
+        return True
+
+
+class TestSurvivorRules(unittest.TestCase):
+
+    def test_healthy_survivor_qualifies(self):
+        self.assertEqual(survivor.blockers(coin(), now=NOW), [])
+        self.assertGreater(survivor.score(coin(), now=NOW), 50)
+
+    def test_each_rule(self):
+        cases = {
+            "too new": coin(days=1),
+            "liq": coin(liq=50_000),
+            "mcap": coin(mcap=150_000_000, liq=8_000_000),
+            "thin pool": coin(liq=120_000, mcap=5_000_000),
+            "trades/1h": coin(buys=40, sells=30),
+            "selling": coin(buys=200, sells=300),
+            "1h +80%": coin(h1=80),
+            "24h": coin(h24=-20),
+            "dropping now": coin(m5=-6),
+        }
+        for expected, c in cases.items():
+            reasons = " ".join(survivor.blockers(c, now=NOW))
+            self.assertIn(expected, reasons, f"{expected!r} not in {reasons!r}")
+
+    def test_launch_scores_dont_matter(self):
+        # launch engine hates old coins (low final_score) — survivor ignores it
+        m = AlertManager(FakeNotifier(), state_file=None, strategy="survivor")
+        self.assertTrue(m.qualifies(coin()))
+
+
+class TestStrategySeparation(unittest.TestCase):
+
+    def test_survivor_alerts_and_launch_silent(self):
+        n = FakeNotifier()
+        surv = AlertManager(n, state_file=None, strategy="survivor", notify=True)
+        launch = AlertManager(n, state_file=None, strategy="launch", notify=False)
+        hot = dict(coin("HOT"), final_score=90, confidence=90, grade="S+", risk_score=0,
+                   buys_1h=900, sells_1h=200, price_change_1h=20)
+        s1 = surv.process([coin(), hot])
+        s2 = launch.process([hot])
+        self.assertEqual(len(s1), 2)
+        self.assertEqual(len(s2), 1)
+        self.assertEqual(len(n.messages), 2)                 # launch was silent
+        self.assertTrue(all("SURVIVOR" in m for m in n.messages))
+        self.assertEqual({c["strategy"] for c in s1}, {"survivor"})
+        self.assertEqual(s2[0]["strategy"], "launch")
+        # same token alerted by both strategies: separate memory
+        self.assertNotEqual(surv._key(hot), launch._key(hot))
+
+    def test_survivor_ranked_by_survivor_score(self):
+        m = AlertManager(FakeNotifier(), state_file=None, strategy="survivor")
+        weak = coin("W", h1=4, buys=260, sells=250)
+        strong = coin("S", h1=15, buys=600, sells=200)
+        sent = m.process([weak, strong])
+        self.assertEqual([c["address"] for c in sent], ["S", "W"])
+
+
+class TestScorecardByStrategy(unittest.TestCase):
+
+    def test_sections_and_costs(self):
+        t = OutcomeTracker(history_file=None, price_lookup=lambda r: {})
+        t.record(dict(coin("A"), strategy="survivor", alert_reason="NEW"), now=0)
+        t.record(dict(coin("B"), strategy="launch", alert_reason="NEW"), now=0)
+        t.records[0]["checks"] = {"1": {"pct": 10.0}, "6": {"pct": 10.0}, "24": {"pct": 10.0}}
+        card = t.scorecard()
+        self.assertIn("SURVIVOR strategy (older coins) — 1 alerts", card)
+        self.assertIn("LAUNCH strategy (new coins) — 1 alerts", card)
+        self.assertIn("after 3% fees+slippage", card)
+        self.assertIn("avg   +7.0%", card)                   # 10% - 3% cost
+
+
+class TestSilentFollowups(unittest.TestCase):
+
+    def test_silent_alerts_get_no_telegram_followups(self):
+        n = FakeNotifier()
+        t = OutcomeTracker(n, history_file=None, price_lookup=lambda r: {("solana", "L"): 3.0, ("solana", "S"): 3.0})
+        t.record(dict(coin("L", symbol="LAUNCHY"), strategy="launch", notified=False, alert_reason="NEW"), now=0)
+        t.record(dict(coin("S"), strategy="survivor", notified=True, alert_reason="NEW"), now=0)
+        t.check_due(now=3600)
+        self.assertTrue(n.messages)
+        self.assertTrue(any("OLDIE" in m for m in n.messages))
+        self.assertFalse(any("LAUNCHY" in m for m in n.messages))
+        self.assertEqual(len([r for r in t.records if r["checks"]]), 2)   # both still tracked
+
+
+class TestGeckoTerminal(unittest.TestCase):
+
+    def test_address_parsing(self):
+        pool = {"relationships": {"base_token": {"data": {"id": "solana_Mint111"}}}}
+        self.assertEqual(geckoterminal.token_address(pool), "Mint111")
+        self.assertEqual(geckoterminal.token_address({"relationships": {}}), None)
+        self.assertEqual(geckoterminal.token_address({"relationships": {"base_token": {"data": {"id": "eth_0xAbC_d"}}}}), "0xAbC_d")
+
+    def test_fetch_dedup_and_partial_failure(self):
+        geckoterminal._cache.update(time=0, addresses=[])
+
+        class R:
+            def __init__(self, data): self.data = data
+            def raise_for_status(self): pass
+            def json(self): return self.data
+
+        def get(url, **kw):
+            if "/eth/" in url:
+                raise ConnectionError("blocked")
+            ids = ["solana_A", "solana_A", "base_B"]
+            return R({"data": [{"relationships": {"base_token": {"data": {"id": i}}}} for i in ids]})
+
+        out = geckoterminal.trending_addresses(now=10_000, get=get)
+        self.assertEqual(out, ["A", "B"])
+        # cached: no new calls within refresh window
+        self.assertEqual(geckoterminal.trending_addresses(now=10_010, get=None), ["A", "B"])
+
+
+if __name__ == "__main__":
+    unittest.main()

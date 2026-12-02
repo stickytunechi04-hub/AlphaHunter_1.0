@@ -48,27 +48,38 @@ def build_notifier(dry_run):
 def show_candidates(manager, coins, sent, top=5):
     """Print the best coins of this scan and why they did / didn't alert."""
 
-    sent_ids = {id(c) for c in sent}
+    sent_ids = {(c.get("chain"), c["address"]) for c in sent}
 
-    for coin in coins[:top]:
+    if manager.strategy == "survivor":
+        from strategies.survivor import age_hours
+        ranked = sorted(coins, key=lambda c: (not manager.qualifies(c), len(manager.blockers(c)),
+                                              -c.get("survivor_score", 0)))
+    else:
+        ranked = coins
 
-        if id(coin) in sent_ids:
+    for coin in ranked[:top]:
+
+        if (coin.get("chain"), coin["address"]) in sent_ids:
             status = "🔔 ALERTED"
         else:
             blockers = manager.blockers(coin)
             safety = manager.safety.peek(coin) if manager.safety is not None else None
             if blockers:
-                status = "⛔ " + ", ".join(blockers)
+                status = "⛔ " + ", ".join(blockers[:3]) + (" …" if len(blockers) > 3 else "")
             elif safety is not None and not safety.safe:
                 status = "🛑 " + "; ".join(safety.reasons[:3])
             else:
                 status = "⏸ already alerted"
 
-        print(
-            f"   {coin['symbol'][:12]:<12} {coin['chain'][:8]:<8}"
-            f" score:{coin['final_score']:>3} conf:{coin['confidence']:>3}"
-            f" risk:{coin['risk_score']:>2}  {status}"
-        )
+        if manager.strategy == "survivor":
+            age = age_hours(coin)
+            stats = (f" surv:{coin.get('survivor_score', 0):>3}"
+                     f" age:{'?' if age is None else f'{age / 24:.0f}d':>4}")
+        else:
+            stats = (f" score:{coin['final_score']:>3} conf:{coin['confidence']:>3}"
+                     f" risk:{coin['risk_score']:>2}")
+
+        print(f"   {coin['symbol'][:12]:<12} {coin['chain'][:8]:<8}{stats}  {status}")
 
 
 MAX_BACKOFF = 120   # seconds; longest wait between retries after failures
@@ -78,18 +89,28 @@ def watch(scanner, notifier, interval, mode):
 
     from alerts.alert_manager import AlertManager
     from alerts.tracker import OutcomeTracker
+    from config import STRATEGY_NOTIFY
     from safety.checker import SafetyChecker
 
-    manager = AlertManager(notifier, mode=mode, safety=SafetyChecker())
+    safety = SafetyChecker()
+    managers = [
+        AlertManager(notifier, mode=mode, safety=safety, strategy=name,
+                     notify=STRATEGY_NOTIFY.get(name, False))
+        for name in ("survivor", "launch")
+    ]
     tracker = OutcomeTracker(notifier)
-    rules = manager.rules
+    rules = managers[1].rules
+
+    def describe(m):
+        return f"{m.strategy}: {'📲 Telegram' if m.notify else '🔇 silent paper-tracking'}"
 
     summary = (
-        f"mode={mode}: score ≥ {rules['score']}, conf ≥ {rules['confidence']}, "
-        f"risk ≤ {rules['risk']}, every {interval}s"
+        "\n".join(describe(m) for m in managers)
+        + f"\nlaunch mode={mode} (score ≥ {rules['score']}, conf ≥ {rules['confidence']}, "
+          f"risk ≤ {rules['risk']}) · scan every {interval}s"
     )
 
-    print(f"\n👁  Live watch started — {summary}")
+    print(f"\n👁  Live watch started\n{summary}")
     print("   Press Ctrl+C to stop.\n")
 
     notifier.send(f"👁 {APP_NAME} live watch started\n{summary}")
@@ -108,35 +129,44 @@ def watch(scanner, notifier, interval, mode):
 
         try:
             coins = scanner.download(show_report=False)
-            manager.observe(scanner.last_seen)
-            sent = manager.process(coins)
+
             if failures:
                 print(f"[{stamp}] ✅ Connection back after {failures} failed scan(s)")
-            print(f"[{stamp}] 🔔 {len(sent)} alert(s) sent"
-                  + (": " + ", ".join(c["symbol"] for c in sent) if sent else ""))
-            show_candidates(manager, coins, sent)
             failures = 0
 
-            for coin, result in manager.safety_log:
-                if id(result) in shown_checks:
-                    continue
-                shown_checks.add(id(result))
-                if result.status == "error":
-                    verdict = f"⚠ check unavailable — {'; '.join(result.reasons)}"
-                elif result.safe:
-                    verdict = f"✅ passed — {result.note}"
-                else:
-                    verdict = f"🛑 BLOCKED — {'; '.join(result.reasons[:3])}"
-                print(f"[{stamp}] 🛡 Rug check {coin['symbol']} ({coin['chain']}): {verdict}")
+            results = []
+
+            for manager in managers:
+                manager.observe(scanner.last_seen)
+                sent = manager.process(coins)
+                results.append((manager, sent))
+                label = "🏛 SURVIVOR" if manager.strategy == "survivor" else "🚀 LAUNCH"
+                quiet = "" if manager.notify else " (silent)"
+                print(f"[{stamp}] {label}: {len(sent)} alert(s){quiet}"
+                      + (": " + ", ".join(c["symbol"] for c in sent) if sent else ""))
+                show_candidates(manager, coins, sent, top=3)
+
+                for coin, result in manager.safety_log:
+                    if id(result) in shown_checks:
+                        continue
+                    shown_checks.add(id(result))
+                    if result.status == "error":
+                        verdict = f"⚠ check unavailable — {'; '.join(result.reasons)}"
+                    elif result.safe:
+                        verdict = f"✅ passed — {result.note}"
+                    else:
+                        verdict = f"🛑 BLOCKED — {'; '.join(result.reasons[:3])}"
+                    print(f"[{stamp}] 🛡 Rug check {coin['symbol']} ({coin['chain']}): {verdict}")
 
             # result tracking (never let it break scanning)
             try:
-                for coin in sent:
-                    tracker.record(coin)
-                for coin, kind, note in manager.shadow:
-                    if not tracker.tracked(coin):
-                        tracker.record(coin, kind=kind, note=note)
-                        print(f"[{stamp}] 👻 Shadow-tracking {coin['symbol']} ({note})")
+                for manager, sent in results:
+                    for coin in sent:
+                        tracker.record(coin)
+                    for coin, kind, note in manager.shadow:
+                        if not tracker.tracked(coin):
+                            tracker.record(coin, kind=kind, note=note)
+                            print(f"[{stamp}] 👻 Shadow-tracking {coin['symbol']} ({note})")
                 tracker.update_peaks(coins)
                 tracker.poll()
                 for r, h, res in tracker.check_due():
