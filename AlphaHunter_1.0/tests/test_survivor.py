@@ -50,6 +50,14 @@ class TestSurvivorRules(unittest.TestCase):
             reasons = " ".join(survivor.blockers(c, now=NOW))
             self.assertIn(expected, reasons, f"{expected!r} not in {reasons!r}")
 
+    def test_loose_variant_accepts_what_strict_rejects(self):
+        c = coin(days=2.5, liq=70_000, mcap=1_000_000, buys=40, sells=30, h1=1.0)
+        self.assertTrue(survivor.blockers(c, now=NOW))
+        loose = AlertManager(FakeNotifier(), state_file=None, strategy="survivor_loose")
+        self.assertEqual(loose.blockers(c), [])
+        strict = AlertManager(FakeNotifier(), state_file=None, strategy="survivor")
+        self.assertNotEqual(loose._key(c), strict._key(c))
+
     def test_launch_scores_dont_matter(self):
         # launch engine hates old coins (low final_score) — survivor ignores it
         m = AlertManager(FakeNotifier(), state_file=None, strategy="survivor")
@@ -91,8 +99,9 @@ class TestScorecardByStrategy(unittest.TestCase):
         t.record(dict(coin("B"), strategy="launch", alert_reason="NEW"), now=0)
         t.records[0]["checks"] = {"1": {"pct": 10.0}, "6": {"pct": 10.0}, "24": {"pct": 10.0}}
         card = t.scorecard()
-        self.assertIn("SURVIVOR strategy (older coins) — 1 alerts", card)
-        self.assertIn("LAUNCH strategy (new coins) — 1 alerts", card)
+        self.assertIn("SURVIVOR strategy (older coins) — Telegram — 1 alerts", card)
+        self.assertIn("LAUNCH strategy (new coins) — silent — 1 alerts", card)
+        self.assertIn("SURVIVOR-LOOSE (relaxed rules) — silent — 0 alerts", card)
         self.assertIn("after 3% fees+slippage", card)
         self.assertIn("avg   +7.0%", card)                   # 10% - 3% cost
 

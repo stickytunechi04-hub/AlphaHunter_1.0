@@ -427,12 +427,13 @@ class OutcomeTracker:
         alerts = [r for r in self.records if self.is_alert(r)]
         shadow = [r for r in self.records if not self.is_alert(r)]
 
-        names = {"survivor": "🏛 SURVIVOR strategy (older coins)",
-                 "launch": "🚀 LAUNCH strategy (new coins)"}
+        names = {"survivor": "🏛 SURVIVOR strategy (older coins) — Telegram",
+                 "survivor_loose": "🏛~ SURVIVOR-LOOSE (relaxed rules) — silent",
+                 "launch": "🚀 LAUNCH strategy (new coins) — silent"}
 
         lines = [f"📊 AlphaHunter scorecard — {len(alerts)} alerts tracked"]
 
-        for strategy in ("survivor", "launch"):
+        for strategy in ("survivor", "survivor_loose", "launch"):
 
             group = [r for r in alerts if r.get("strategy", "launch") == strategy]
 
@@ -483,7 +484,7 @@ class OutcomeTracker:
         kind = r.get("kind", "alert")
 
         if kind == "alert":
-            prefix = "🏛" if r.get("strategy") == "survivor" else ""
+            prefix = {"survivor": "🏛", "survivor_loose": "🏛~"}.get(r.get("strategy"), "")
             return (prefix + r["reason"])[:9]
 
         return {"blocked_safety": "👻RUGCHK", "blocked_copycat": "👻COPY"}.get(kind, "👻" + kind[:7])

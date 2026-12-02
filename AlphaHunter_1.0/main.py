@@ -50,7 +50,7 @@ def show_candidates(manager, coins, sent, top=5):
 
     sent_ids = {(c.get("chain"), c["address"]) for c in sent}
 
-    if manager.strategy == "survivor":
+    if manager.strategy.startswith("survivor"):
         from strategies.survivor import age_hours
         ranked = sorted(coins, key=lambda c: (not manager.qualifies(c), len(manager.blockers(c)),
                                               -c.get("survivor_score", 0)))
@@ -71,7 +71,7 @@ def show_candidates(manager, coins, sent, top=5):
             else:
                 status = "⏸ already alerted"
 
-        if manager.strategy == "survivor":
+        if manager.strategy.startswith("survivor"):
             age = age_hours(coin)
             stats = (f" surv:{coin.get('survivor_score', 0):>3}"
                      f" age:{'?' if age is None else f'{age / 24:.0f}d':>4}")
@@ -96,10 +96,10 @@ def watch(scanner, notifier, interval, mode):
     managers = [
         AlertManager(notifier, mode=mode, safety=safety, strategy=name,
                      notify=STRATEGY_NOTIFY.get(name, False))
-        for name in ("survivor", "launch")
+        for name in ("survivor", "survivor_loose", "launch")
     ]
     tracker = OutcomeTracker(notifier)
-    rules = managers[1].rules
+    rules = managers[-1].rules
 
     def describe(m):
         return f"{m.strategy}: {'📲 Telegram' if m.notify else '🔇 silent paper-tracking'}"
@@ -140,11 +140,13 @@ def watch(scanner, notifier, interval, mode):
                 manager.observe(scanner.last_seen)
                 sent = manager.process(coins)
                 results.append((manager, sent))
-                label = "🏛 SURVIVOR" if manager.strategy == "survivor" else "🚀 LAUNCH"
+                label = {"survivor": "🏛 SURVIVOR", "survivor_loose": "🏛~ SURVIVOR-LOOSE",
+                         "launch": "🚀 LAUNCH"}.get(manager.strategy, manager.strategy)
                 quiet = "" if manager.notify else " (silent)"
                 print(f"[{stamp}] {label}: {len(sent)} alert(s){quiet}"
                       + (": " + ", ".join(c["symbol"] for c in sent) if sent else ""))
-                show_candidates(manager, coins, sent, top=3)
+                if manager.strategy != "survivor_loose":     # keep the console readable
+                    show_candidates(manager, coins, sent, top=3)
 
                 for coin, result in manager.safety_log:
                     if id(result) in shown_checks:

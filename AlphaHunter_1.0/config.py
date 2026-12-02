@@ -93,6 +93,7 @@ TRACK_ACTIVE_HOURS = 24          # stop polling alerts older than this
 STRATEGY_NOTIFY = {
     "launch": False,     # tracked silently (paper only) — it lost money in testing
     "survivor": True,    # sent to Telegram, tagged SURVIVOR
+    "survivor_loose": False,  # relaxed survivor rules, silent: collects data faster
 }
 
 SURVIVOR = {
@@ -107,6 +108,21 @@ SURVIVOR = {
     "change_1h": (3, 40),         # healthy climb, not a vertical spike
     "change_24h": (0, 150),
     "min_change_5m": -3,          # not dumping right now
+}
+
+# Relaxed variant, tracked silently to learn which survivor rules matter
+SURVIVOR_LOOSE = {
+    "min_age_hours": 48,
+    "min_liquidity": 50_000,
+    "min_mcap": 150_000,
+    "max_mcap": 200_000_000,
+    "min_depth": 0.03,
+    "min_volume_24h": 50_000,
+    "min_trades_1h": 50,
+    "min_buy_ratio_1h": 1.0,
+    "change_1h": (0, 60),
+    "change_24h": (-10, 200),
+    "min_change_5m": -5,
 }
 
 # GeckoTerminal trending pools (free, no key, ~30 calls/min limit)

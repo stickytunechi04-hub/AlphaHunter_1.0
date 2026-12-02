@@ -13,7 +13,9 @@ score(coin)    -> 0-100, used only to rank qualifying coins
 
 import time
 
-from config import SURVIVOR as R
+from config import SURVIVOR, SURVIVOR_LOOSE
+
+RULES = {"survivor": SURVIVOR, "survivor_loose": SURVIVOR_LOOSE}
 
 
 def age_hours(coin, now=None):
@@ -28,8 +30,9 @@ def age_hours(coin, now=None):
     return (now * 1000 - created) / 3_600_000
 
 
-def blockers(coin, now=None):
+def blockers(coin, now=None, rules=None):
 
+    R = rules or SURVIVOR
     out = []
 
     age = age_hours(coin, now)

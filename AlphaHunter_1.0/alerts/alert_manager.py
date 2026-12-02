@@ -131,8 +131,8 @@ class AlertManager:
     def blockers(self, coin):
         """Why a coin does NOT qualify (empty list = qualifies)."""
 
-        if self.strategy == "survivor":
-            out = survivor.blockers(coin)
+        if self.strategy.startswith("survivor"):
+            out = survivor.blockers(coin, rules=survivor.RULES[self.strategy])
             if COPYCAT_BLOCK and self.copies(coin) > 1:
                 out.append(f"copycat name ({self.copies(coin)} tokens called {coin['symbol']})")
             return out
@@ -230,7 +230,7 @@ class AlertManager:
         self.shadow = []       # (coin, kind, note): good coins stopped only by a filter
         self.safety_log = []   # (coin, SafetyResult) for every rug check this scan
 
-        if self.strategy == "survivor":
+        if self.strategy.startswith("survivor"):
             for coin in coins:
                 coin["survivor_score"] = survivor.score(coin, now)
             coins = sorted(coins, key=lambda c: c["survivor_score"], reverse=True)
@@ -329,7 +329,7 @@ def format_alert(coin, reason="NEW"):
 
     e = html.escape
 
-    if coin.get("strategy") == "survivor":
+    if str(coin.get("strategy", "")).startswith("survivor"):
         from strategies.survivor import age_hours
         age = age_hours(coin)
         head = [
