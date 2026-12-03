@@ -40,6 +40,9 @@ FEATURES = [
 ]
 
 
+SPIKE_FACTOR = 20   # a jump this big between two price readings is checked twice
+
+
 def _pct(now_price, base_price):
 
     if not base_price:
@@ -71,7 +74,7 @@ class OutcomeTracker:
         if self.history_file and os.path.exists(self.history_file):
             try:
                 with open(self.history_file, encoding="utf-8") as f:
-                    return json.load(f)
+                    return _repair_peaks(json.load(f))
             except (OSError, ValueError):
                 pass
 
@@ -154,6 +157,17 @@ class OutcomeTracker:
         if not price or not r["price"]:
             return False
 
+        # glitch guard: a sudden 20x+ jump (bad pool / bad quote) only
+        # counts once a second reading confirms it
+        last = r.get("last_price") or r["price"]
+        if price >= last * SPIKE_FACTOR:
+            spike = r.get("spike_price")
+            if not spike or price < spike / 2:
+                r["spike_price"] = price
+                return False
+        r.pop("spike_price", None)
+        r["last_price"] = price
+
         changed = False
 
         if price > r["peak_price"]:
@@ -185,12 +199,19 @@ class OutcomeTracker:
         """Prices from the regular scan (free, no extra API calls)."""
 
         now = time.time() if now is None else now
-        latest = {(c.get("chain", ""), c["address"]): c["price"] for c in coins}
+        latest = {(c.get("chain", ""), c["address"]): c for c in coins}
 
         changed = False
 
         for r in self.records:
-            price = latest.get((r["chain"], r["address"]))
+            coin = latest.get((r["chain"], r["address"]))
+            if not coin:
+                continue
+            # only trust the same pool the alert used (other pools can be mispriced);
+            # poll() covers the token if that pool is gone from the scan
+            if r.get("pair_address") and coin.get("pair_address") != r["pair_address"]:
+                continue
+            price = coin["price"]
             if price and self._observe(r, price, now):
                 changed = True
 
@@ -569,6 +590,30 @@ def format_milestone(record, milestone, price, now):
     lines.append("⚠ Not financial advice.")
 
     return "\n".join(lines)
+
+
+def _repair_peaks(records):
+    """Undo impossible peaks saved before the glitch guard existed:
+    a 20x+ 'peak' that no 1h/6h/24h checkpoint came anywhere near."""
+
+    if not isinstance(records, list):
+        return []
+
+    for r in records:
+        base = r.get("price")
+        if not base or not r.get("peak_price"):
+            continue
+        checks = [c.get("price") or 0 for c in (r.get("checks") or {}).values()]
+        best_check = max(checks + [base])
+        if r["peak_price"] >= base * SPIKE_FACTOR and best_check < r["peak_price"] / 10:
+            r["peak_price"] = best_check
+            real = _pct(best_check, base)
+            r["milestones"] = [m for m in r.get("milestones", []) if m <= real]
+            r["milestone_times"] = {k: v for k, v in (r.get("milestone_times") or {}).items()
+                                    if float(k) <= real}
+            r["peak_repaired"] = True
+
+    return records
 
 
 ####################################

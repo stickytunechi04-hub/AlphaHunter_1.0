@@ -166,3 +166,46 @@ class TestTracker(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPriceGlitches(unittest.TestCase):
+    """A bad pool price once showed a +863,519% 'peak' (CATE, CLAUDIA)."""
+
+    def make(self):
+        return OutcomeTracker(FakeNotifier(), history_file=None, checkpoints=[1, 6, 24],
+                              price_lookup=lambda records: {})
+
+    def test_single_spike_is_ignored(self):
+        t = self.make()
+        t.record(coin(), now=0)
+        t.update_peaks([dict(coin(price=5000.0))], now=60)     # one bad reading
+        t.update_peaks([dict(coin(price=1.1))], now=120)       # back to normal
+        self.assertEqual(t.records[0]["peak_price"], 1.1)
+        self.assertEqual(t.records[0]["milestones"], [])
+
+    def test_confirmed_spike_counts(self):
+        t = self.make()
+        t.record(coin(), now=0)
+        t.update_peaks([dict(coin(price=30.0))], now=60)
+        t.update_peaks([dict(coin(price=28.0))], now=120)      # second reading confirms
+        self.assertEqual(t.records[0]["peak_price"], 28.0)
+
+    def test_other_pool_price_is_ignored_by_scan(self):
+        t = self.make()
+        t.record(coin(), now=0)
+        other = dict(coin(price=3.0), pair_address="P2")
+        t.update_peaks([other], now=60)
+        self.assertEqual(t.records[0]["peak_price"], 1.0)
+
+    def test_old_impossible_peaks_are_repaired(self):
+        from alerts.tracker import _repair_peaks
+        r = dict(price=1.0, peak_price=8635.0, milestones=[50, 100, 200, 400],
+                 milestone_times={"50": 1, "100": 1, "200": 1, "400": 1},
+                 checks={"1": {"price": 1.06}, "6": {"price": 1.01}, "24": {"price": 0.92}})
+        real = dict(price=1.0, peak_price=8.0, milestones=[50, 100, 200, 400],
+                    checks={"24": {"price": 8.3}})
+        _repair_peaks([r, real])
+        self.assertEqual(r["peak_price"], 1.06)
+        self.assertEqual(r["milestones"], [])
+        self.assertEqual(r["milestone_times"], {})
+        self.assertEqual(real["peak_price"], 8.0)                # genuine run untouched
