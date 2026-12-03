@@ -150,3 +150,36 @@ class TestGeckoTerminal(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestMovementFilters(unittest.TestCase):
+    """Survivor picked tokenized stocks / wrapped coins that moved ~0% — they can't beat fees."""
+
+    def test_not_memecoins_are_rejected(self):
+        for sym in ("GOOGLc", "NVDAc", "ANTc", "TSLAx", "SOL", "WETH", "USDC"):
+            reasons = " ".join(survivor.blockers(coin(symbol=sym), now=NOW))
+            self.assertTrue("stock" in reasons or "wrapped" in reasons, sym)
+        self.assertIsNone(survivor.not_a_meme(coin(symbol="Basecat")))
+        self.assertIsNone(survivor.not_a_meme(coin(symbol="BANANAS31")))
+
+    def test_flat_coin_is_rejected(self):
+        c = coin(h1=3.5, h24=4.0)
+        self.assertIn("flat", " ".join(survivor.blockers(c, now=NOW)))
+        loose = survivor.RULES["survivor_loose"]
+        self.assertIn("flat", " ".join(survivor.blockers(c, now=NOW, rules=loose)))     # 4% < 6%
+        c = coin(h1=3.5, h24=8.0)                                                       # 8%: loose ok, strict no
+        self.assertNotIn("flat", " ".join(survivor.blockers(c, now=NOW, rules=loose)))
+        self.assertIn("flat", " ".join(survivor.blockers(c, now=NOW)))
+
+    def test_sleepy_coin_is_rejected(self):
+        c = coin(liq=1_000_000, mcap=10_000_000, vol=400_000)        # trades 0.4x its pool per day
+        self.assertIn("sleepy", " ".join(survivor.blockers(c, now=NOW)))
+
+    def test_rejection_summary(self):
+        stats = survivor.RejectionStats()
+        stats.add([coin(), coin(addr="S2", symbol="NEWBIE", days=1), coin(addr="S3", symbol="NVDAc")],
+                  now=NOW)
+        text = stats.summary("SURV")
+        self.assertIn("1 passed", text)
+        self.assertIn("too new", text)
+        self.assertIn("NEWBIE", text)            # near miss: failed one rule only

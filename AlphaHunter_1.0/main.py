@@ -89,8 +89,9 @@ def watch(scanner, notifier, interval, mode):
 
     from alerts.alert_manager import AlertManager
     from alerts.tracker import OutcomeTracker
-    from config import STRATEGY_NOTIFY
+    from config import STRATEGY_NOTIFY, SURVIVOR_REJECT_SUMMARY_SCANS
     from safety.checker import SafetyChecker
+    from strategies.survivor import RejectionStats, RULES as SURVIVOR_RULES
 
     safety = SafetyChecker()
     managers = [
@@ -99,6 +100,7 @@ def watch(scanner, notifier, interval, mode):
         for name in ("survivor", "survivor_loose", "launch")
     ]
     tracker = OutcomeTracker(notifier)
+    rejections = {name: RejectionStats() for name in SURVIVOR_RULES}
     rules = managers[-1].rules
 
     def describe(m):
@@ -159,6 +161,14 @@ def watch(scanner, notifier, interval, mode):
                     else:
                         verdict = f"🛑 BLOCKED — {'; '.join(result.reasons[:3])}"
                     print(f"[{stamp}] 🛡 Rug check {coin['symbol']} ({coin['chain']}): {verdict}")
+
+            # every N scans: why did coins fail the survivor rules?
+            for name, stats in rejections.items():
+                stats.add(coins, rules=SURVIVOR_RULES[name])
+                if SURVIVOR_REJECT_SUMMARY_SCANS and stats.scans >= SURVIVOR_REJECT_SUMMARY_SCANS:
+                    label = "🏛 SURVIVOR" if name == "survivor" else "🏛~ SURVIVOR-LOOSE"
+                    print(f"[{stamp}] " + stats.summary(label))
+                    stats.reset()
 
             # result tracking (never let it break scanning)
             try:

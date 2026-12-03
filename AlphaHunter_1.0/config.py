@@ -108,6 +108,8 @@ SURVIVOR = {
     "change_1h": (3, 40),         # healthy climb, not a vertical spike
     "change_24h": (0, 150),
     "min_change_5m": -3,          # not dumping right now
+    "min_turnover": 1.0,          # 24h volume / liquidity: coin is actively traded
+    "min_swing": 10,              # biggest 1h/6h/24h move in % — must actually move
 }
 
 # Relaxed variant, tracked silently to learn which survivor rules matter
@@ -123,7 +125,12 @@ SURVIVOR_LOOSE = {
     "change_1h": (0, 60),
     "change_24h": (-10, 200),
     "min_change_5m": -5,
+    "min_turnover": 0.5,
+    "min_swing": 6,
 }
+
+# Print "why survivors were rejected" every N scans (console only; 0 = off)
+SURVIVOR_REJECT_SUMMARY_SCANS = 20
 
 # GeckoTerminal trending pools (free, no key, ~30 calls/min limit)
 GECKO_NETWORKS = ["solana", "base", "bsc", "eth"]

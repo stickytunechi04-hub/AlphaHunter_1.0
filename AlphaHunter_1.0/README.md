@@ -7,12 +7,12 @@ and sends **live Telegram alerts** for the strongest setups.
 
 | Strategy | Coins | Telegram |
 |---|---|---|
-| 🏛 **survivor** | survived the rug phase: ≥3 days old, ≥$100K liquidity, $250K–$100M mcap, ≥100 trades/h, net buying, +3–40% 1h, 0–150% 24h, not dropping now, passes rug check | yes (`STRATEGY_NOTIFY`) |
+| 🏛 **survivor** | survived the rug phase: ≥3 days old, ≥$100K liquidity, $250K–$100M mcap, ≥100 trades/h, net buying, +3–40% 1h, 0–150% 24h, not dropping now, actually moving (≥10% swing in 1h/6h/24h, 24h volume ≥ liquidity), no tokenized stocks / wrapped coins / stablecoins, passes rug check | yes (`STRATEGY_NOTIFY`) |
 | 🚀 **launch** | the original brand-new-coin strategy | silent paper tracking (it lost money in testing) |
 
 Coins come from DexScreener feeds **plus GeckoTerminal trending pools** (Solana, Base, BSC, Ethereum).
 The scorecard reports each strategy separately; the exit simulator deducts
-`TRADE_COST_PCT` (3%) per round trip. **Paper-trade until the survivor scorecard is
+`TRADE_COST_PCT` (3%) per round trip. Every 20 scans the console prints why survivor candidates were rejected, including near misses that failed only one rule (`SURVIVOR_REJECT_SUMMARY_SCANS`). **Paper-trade until the survivor scorecard is
 positive over 30+ alerts after costs.**
 
 ## Setup (once)
