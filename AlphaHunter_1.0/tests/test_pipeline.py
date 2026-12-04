@@ -73,3 +73,17 @@ class TestScanner(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSingleInstance(unittest.TestCase):
+
+    def test_second_lock_fails_until_released(self):
+        import os, subprocess, sys, tempfile
+        from core import single_instance
+        path = os.path.join(tempfile.mkdtemp(), "x.lock")
+        self.assertTrue(single_instance.acquire(path))
+        code = ("import sys; sys.path.insert(0, %r); from core import single_instance as s; "
+                "sys.exit(0 if s.acquire(%r) else 3)") % (os.getcwd(), path)
+        self.assertEqual(subprocess.call([sys.executable, "-c", code]), 3)   # other process: refused
+        single_instance.release()
+        self.assertEqual(subprocess.call([sys.executable, "-c", code]), 0)   # free again

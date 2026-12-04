@@ -21,7 +21,14 @@ if exist "%~dp0..\.venv\Scripts\python.exe" set "PY=%~dp0..\.venv\Scripts\python
 echo.
 echo ==== Starting AlphaHunter (%date% %time%) ====
 "%PY%" main.py --watch
+if "%errorlevel%"=="3" goto already
 echo.
 echo AlphaHunter stopped. Restarting in 15 seconds... (close this window to quit)
 timeout /t 15 /nobreak >nul
 goto loop
+
+:already
+echo.
+echo Another AlphaHunter window is already running - this one will not start.
+echo Press any key to close.
+pause >nul

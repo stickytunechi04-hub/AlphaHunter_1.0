@@ -316,6 +316,12 @@ def main():
         return
 
     if args.watch:
+        from core import single_instance
+        if not single_instance.acquire():
+            print("\n⛔ AlphaHunter is ALREADY RUNNING in another window.")
+            print("   Two bots overwrite each other's results. Close this window")
+            print("   (or close ALL bot windows and start just one).")
+            raise SystemExit(3)
         try:
             watch(scanner, build_notifier(args.dry_run), args.interval, args.mode)
         except KeyboardInterrupt:

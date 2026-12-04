@@ -19,3 +19,4 @@ Thumbs.db
 alert_state.json
 alert_history.json
 blocked_tokens.json
+alphahunter.lock
