@@ -18,3 +18,4 @@ Thumbs.db
 # AlphaHunter runtime state
 alert_state.json
 alert_history.json
+blocked_tokens.json

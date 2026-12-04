@@ -83,11 +83,38 @@ class TestAlertManager(unittest.TestCase):
                 raise ConnectionError("down")
             return SafetyResult(True, [], "ok")
 
-        checker = SafetyChecker(enabled=True, check=flaky)
+        checker = SafetyChecker(enabled=True, check=flaky, blocked_file=None)
         self.assertFalse(checker(coin(), now=0).safe)
         self.assertFalse(checker(coin(), now=30).safe)      # cached error, no new call
         self.assertTrue(checker(coin(), now=61).safe)       # retried after 60s
         self.assertEqual(len(calls), 2)
+
+
+class TestStickyBlocks(unittest.TestCase):
+    """Schrodinger / POINTLESS / TERMINUS: blocked, passed a later re-check, alerted, rugged."""
+
+    def test_blocked_token_stays_blocked(self):
+        import os, tempfile
+        answers = [SafetyResult(False, ["RugCheck danger: Creator history of rugged tokens"]),
+                   SafetyResult(True, [], "ok")]
+        path = os.path.join(tempfile.mkdtemp(), "blocked.json")
+        checker = SafetyChecker(enabled=True, check=lambda c, a: answers.pop(0), blocked_file=path)
+        first = checker(coin(), now=0)
+        self.assertFalse(first.safe)
+        later = checker(coin(), now=10_000)                     # cache long expired
+        self.assertFalse(later.safe)
+        self.assertIs(checker(coin(), now=20_000), later)       # same object: printed once
+        self.assertEqual(len(answers), 1)                       # never asked the API again
+        # survives a restart
+        again = SafetyChecker(enabled=True, check=lambda c, a: SafetyResult(True), blocked_file=path)
+        self.assertFalse(again(coin(), now=0).safe)
+
+    def test_api_errors_are_not_sticky(self):
+        def down(chain, address):
+            raise ConnectionError("down")
+        checker = SafetyChecker(enabled=True, check=down, blocked_file=None)
+        checker(coin(), now=0)
+        self.assertEqual(checker.blocked, {})
 
 
 class TestRepeatAlerts(unittest.TestCase):

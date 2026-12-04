@@ -49,6 +49,10 @@ def not_a_meme(coin):
     if symbol.upper() in NOT_MEMES:
         return "wrapped/stablecoin"
 
+    # crvUSD, USDe, cirBTC, wstETH, ... (lowercase prefix = wrapped/staked variant)
+    if "USD" in symbol.upper() or re.match(r"^[a-z]{1,6}(BTC|ETH|SOL)$", symbol):
+        return "wrapped/stablecoin"
+
     if TOKENIZED_STOCK.match(symbol):
         return "tokenized stock"
 

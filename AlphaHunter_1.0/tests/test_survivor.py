@@ -156,11 +156,12 @@ class TestMovementFilters(unittest.TestCase):
     """Survivor picked tokenized stocks / wrapped coins that moved ~0% — they can't beat fees."""
 
     def test_not_memecoins_are_rejected(self):
-        for sym in ("GOOGLc", "NVDAc", "ANTc", "TSLAx", "SOL", "WETH", "USDC"):
+        for sym in ("GOOGLc", "NVDAc", "ANTc", "TSLAx", "SOL", "WETH", "USDC", "crvUSD", "cirBTC", "wstETH"):
             reasons = " ".join(survivor.blockers(coin(symbol=sym), now=NOW))
             self.assertTrue("stock" in reasons or "wrapped" in reasons, sym)
         self.assertIsNone(survivor.not_a_meme(coin(symbol="Basecat")))
         self.assertIsNone(survivor.not_a_meme(coin(symbol="BANANAS31")))
+        self.assertIsNone(survivor.not_a_meme(coin(symbol="KTA")))
 
     def test_flat_coin_is_rejected(self):
         c = coin(h1=3.5, h24=4.0)

@@ -65,6 +65,11 @@ SAFETY_ENABLED = True
 SAFETY_ON_ERROR = "block"        # API down: "block" (skip alert, retry next scan) or "allow"
 SAFETY_UNSUPPORTED = "warn"      # chain with no checker: "warn" (alert with warning) or "block"
 SAFETY_CACHE_MINUTES = 15
+# Once a token FAILS the rug check it stays blocked for good (no re-check that
+# might pass later). Real data: Schrodinger, POINTLESS, TERMINUS were blocked,
+# passed a later re-check, got alerted, then rugged.
+SAFETY_STICKY_BLOCKS = True
+SAFETY_BLOCKED_FILE = "blocked_tokens.json"
 # RugCheck (Solana): block on any "danger" risk, plus "warn" risks containing these words
 RUGCHECK_BLOCK_WARN_WORDS = ["rug", "insider", "bundle", "single holder", "top 10", "freeze", "mint"]
 RUGCHECK_MAX_INSIDER_PCT = 20   # block if linked insider wallet networks hold > 20% of supply
