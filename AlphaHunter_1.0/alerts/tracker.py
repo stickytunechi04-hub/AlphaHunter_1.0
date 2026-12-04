@@ -26,6 +26,11 @@ from config import (
     TRACK_POLL_MINUTES,
     TRACK_ACTIVE_HOURS,
     TRADE_COST_PCT,
+    TRACK_GAIN_LEVELS,
+    TRACK_LOSS_LEVELS,
+    FASTSELL_TAKE_PROFIT,
+    FASTSELL_STOP_LOSS,
+    FASTSELL_MAX_HOURS,
 )
 from core.analysis import normalize_pair
 
@@ -123,6 +128,8 @@ class OutcomeTracker:
             "milestones": [],      # profit milestones already announced
             "milestone_times": {}, # milestone -> time first reached
             "timing": True,        # has exact milestone timing (for the exit simulator)
+            "levels": {},          # gain level -> first time reached (fast-sell test)
+            "stops": {},           # loss level -> [first time reached, actual % seen then]
             # snapshot of what the coin looked like at alert time (for learning)
             "features": {k: coin.get(k) for k in FEATURES},
         })
@@ -181,6 +188,18 @@ class OutcomeTracker:
             changed = True
 
         gain = _pct(price, r["price"])
+
+        if "levels" in r:          # fast-sell test (alerts recorded after this feature)
+            for level in TRACK_GAIN_LEVELS:
+                if gain >= level and str(level) not in r["levels"]:
+                    r["levels"][str(level)] = now
+                    changed = True
+            stops = r.setdefault("stops", {})
+            for level in TRACK_LOSS_LEVELS:
+                if gain <= -level and str(level) not in stops:
+                    stops[str(level)] = [now, round(gain, 1)]
+                    changed = True
+
         done = r.setdefault("milestones", [])
         reached = [m for m in self.milestones if gain >= m and m not in done]
 
@@ -443,6 +462,71 @@ class OutcomeTracker:
 
         return "\n".join(lines)
 
+    def fastsell(self, records, take_profit, stop_loss=None, hours=FASTSELL_MAX_HOURS):
+        """% results of: sell at +take_profit%, or at the stop-loss, whichever
+        comes first within `hours`; otherwise sell at the `hours` checkpoint.
+        Only alerts with exact level timing count."""
+
+        out = []
+
+        for r in records:
+
+            if "levels" not in r:
+                continue
+
+            end = self._exit_result(r, hours)
+            if end is None:
+                continue
+
+            limit = r["time"] + hours * 3600
+            tp_time = r["levels"].get(str(take_profit))
+            tp_time = tp_time if tp_time is not None and tp_time <= limit else None
+
+            stop = (r.get("stops") or {}).get(str(stop_loss)) if stop_loss else None
+            stop = stop if stop and stop[0] <= limit else None
+
+            if tp_time is not None and (stop is None or tp_time <= stop[0]):
+                out.append(float(take_profit))          # sold at the target
+            elif stop is not None:
+                out.append(min(stop[1], -float(stop_loss)))   # price actually seen (worse on fast dumps)
+            else:
+                out.append(end)
+
+        return out
+
+    def fastsell_report(self, strategy, stake=100, cost=TRADE_COST_PCT):
+
+        group = [r for r in self.records if self.is_alert(r) and r["reason"] == "NEW"
+                 and r.get("strategy", "launch") == strategy]
+        exact = [r for r in group if "levels" in r]
+
+        lines = [f"⚡ Fast-sell test — exact timing only ({len(exact)} of {len(group)} alerts), "
+                 f"after {cost:g}% costs, sell after {FASTSELL_MAX_HOURS}h if nothing hit"]
+
+        best = None
+
+        for tp in FASTSELL_TAKE_PROFIT:
+            for sl in FASTSELL_STOP_LOSS:
+                name = f"Sell at +{tp}%" + (f", stop at -{sl}%" if sl else ", no stop")
+                returns = [x - cost for x in self.fastsell(group, tp, sl)]
+                if not returns:
+                    lines.append(f"   {name:<34} not enough results yet")
+                    continue
+                avg = sum(returns) / len(returns)
+                wins = sum(x > 0 for x in returns)
+                lines.append(f"   {name:<34} n={len(returns):<3} win {wins / len(returns):>4.0%}  "
+                             f"avg {avg:>+6.1f}%  total {sum(returns) / 100 * stake:>+8.0f}$")
+                if len(returns) >= 30 and (best is None or avg > best[1]):
+                    best = (name, avg, len(returns))
+
+        if best:
+            verdict = "✅ PROFITABLE so far" if best[1] > 0 else "❌ still losing"
+            lines.append(f"   Best (n≥30): {best[0]} {best[1]:+.1f}% per trade — {verdict}")
+        else:
+            lines.append("   Needs 30+ results before judging.")
+
+        return "\n".join(lines)
+
     def scorecard(self):
 
         alerts = [r for r in self.records if self.is_alert(r)]
@@ -477,6 +561,7 @@ class OutcomeTracker:
                 lines.append("   24h avg by grade: " + " · ".join(parts))
 
             lines += ["   " + l for l in self.exit_report(strategy=strategy).splitlines()]
+            lines += ["   " + l for l in self.fastsell_report(strategy).splitlines()]
 
         lines.append("")
         if not shadow:

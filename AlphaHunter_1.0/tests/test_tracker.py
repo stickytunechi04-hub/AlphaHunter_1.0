@@ -209,3 +209,45 @@ class TestPriceGlitches(unittest.TestCase):
         self.assertEqual(r["milestones"], [])
         self.assertEqual(r["milestone_times"], {})
         self.assertEqual(real["peak_price"], 8.0)                # genuine run untouched
+
+
+class TestFastSell(unittest.TestCase):
+
+    def setUp(self):
+        self.prices = {}
+        self.t = OutcomeTracker(FakeNotifier(), history_file=None, checkpoints=[1, 6, 24],
+                                price_lookup=lambda records: dict(self.prices))
+
+    def run_coin(self, addr, path, end):
+        """path: [(seconds after alert, price)], end: price at the 1h checkpoint."""
+        self.t.record(coin(addr=addr), now=0)
+        for when, price in path:
+            self.t.update_peaks([coin(addr=addr, price=price)], now=when)
+        self.prices[("solana", addr)] = end
+        self.t.check_due(now=H)
+
+    def test_take_profit_stop_loss_order(self):
+        self.run_coin("TP", [(60, 1.25), (120, 1.35), (300, 0.5)], end=0.4)   # +30 before dump
+        self.run_coin("SL", [(60, 0.75), (120, 1.6)], end=1.6)                # -25 first, then pump
+        self.run_coin("NO", [(60, 1.05)], end=1.08)                           # nothing hit
+        r = self.t.fastsell(self.t.records, take_profit=30, stop_loss=20, hours=1)
+        self.assertEqual(r, [30.0, -25.0, 8.0])
+        r = self.t.fastsell(self.t.records, take_profit=30, stop_loss=None, hours=1)
+        self.assertEqual(r, [30.0, 30.0, 8.0])
+
+    def test_hit_after_window_does_not_count(self):
+        self.run_coin("LATE", [], end=1.0)
+        self.t.update_peaks([coin(addr="LATE", price=2.0)], now=2 * H)
+        self.assertEqual(self.t.fastsell(self.t.records, take_profit=30, hours=1), [0.0])
+
+    def test_old_alerts_without_levels_are_skipped(self):
+        self.run_coin("OLD", [(60, 2.0)], end=2.0)
+        del self.t.records[0]["levels"]
+        self.assertEqual(self.t.fastsell(self.t.records, take_profit=30), [])
+        self.assertIn("0 of 1 alerts", self.t.fastsell_report("launch"))
+
+    def test_report_lines(self):
+        self.run_coin("TP", [(60, 1.35)], end=0.5)
+        text = self.t.fastsell_report("launch")
+        self.assertIn("Sell at +30%, stop at -20%", text)
+        self.assertIn("Needs 30+ results", text)

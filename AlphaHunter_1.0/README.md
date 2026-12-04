@@ -12,7 +12,7 @@ and sends **live Telegram alerts** for the strongest setups.
 
 Coins come from DexScreener feeds **plus GeckoTerminal trending pools** (Solana, Base, BSC, Ethereum).
 The scorecard reports each strategy separately; the exit simulator deducts
-`TRADE_COST_PCT` (3%) per round trip. Every 20 scans the console prints why survivor candidates were rejected, including near misses that failed only one rule (`SURVIVOR_REJECT_SUMMARY_SCANS`). **Paper-trade until the survivor scorecard is
+`TRADE_COST_PCT` (3%) per round trip. The scorecard's **⚡ Fast-sell test** simulates "sell at +20/30/50%, optional -20% stop-loss, else sell after 1h" using exact first-hit times (only alerts recorded after this feature; settings `FASTSELL_*`). Every 20 scans the console prints why survivor candidates were rejected, including near misses that failed only one rule (`SURVIVOR_REJECT_SUMMARY_SCANS`). **Paper-trade until the survivor scorecard is
 positive over 30+ alerts after costs.**
 
 ## Setup (once)

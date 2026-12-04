@@ -87,7 +87,7 @@ ALERT_REPEATS = False
 
 # Take-profit follow-ups: notify when price is up this many % since the alert
 TRACK_PROFIT_MILESTONES = [50, 100, 200, 400]
-TRACK_POLL_MINUTES = 5           # how often to price-check recent alerts
+TRACK_POLL_MINUTES = 2           # how often to price-check recent alerts
 TRACK_ACTIVE_HOURS = 24          # stop polling alerts older than this
 
 # =========================================
@@ -143,3 +143,12 @@ GECKO_REFRESH_SECONDS = 120
 
 # Exit simulator: estimated fees + slippage per round trip (buy + sell), in %
 TRADE_COST_PCT = 3.0
+
+# Fast-sell test: for every alert, remember the FIRST time it reached each
+# gain level / each loss level (exact timing, no notifications). The scorecard
+# then simulates "sell at +X%, stop at -Y%, else sell after N hours".
+TRACK_GAIN_LEVELS = [10, 20, 30, 50, 100]
+TRACK_LOSS_LEVELS = [10, 20, 30]
+FASTSELL_TAKE_PROFIT = [20, 30, 50]
+FASTSELL_STOP_LOSS = [None, 20]        # None = no stop-loss
+FASTSELL_MAX_HOURS = 1                 # sell anyway after this long
