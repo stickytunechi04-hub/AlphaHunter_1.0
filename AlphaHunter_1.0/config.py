@@ -152,3 +152,22 @@ TRACK_LOSS_LEVELS = [10, 20, 30]
 FASTSELL_TAKE_PROFIT = [20, 30, 50]
 FASTSELL_STOP_LOSS = [None, 20]        # None = no stop-loss
 FASTSELL_MAX_HOURS = 1                 # sell anyway after this long
+
+# ==========================================
+# WALLET-FOLLOWING test (paper only, silent)
+# ==========================================
+# Learn which wallets buy coins that go UP, then paper-alert when several
+# proven wallets buy the same coin. Trades come from GeckoTerminal (free, no key).
+WALLET_ENABLED = True
+WALLET_FILE = "wallet_book.json"
+WALLET_POOLS_PER_CYCLE = 6         # pools whose recent trades are read per cycle
+WALLET_CYCLE_SECONDS = 90          # GeckoTerminal allows ~30 calls/min, stay well under
+WALLET_MIN_BUY_USD = 100           # ignore dust buys
+WALLET_EVAL_HOURS = 1              # a buy is judged by the price 1h later
+WALLET_MIN_SCORED_BUYS = 5         # judged buys needed before a wallet can be "smart"
+WALLET_MIN_AVG_PCT = 10            # smart = avg 1h result after costs >= this ...
+WALLET_MIN_WIN_RATE = 0.5          # ... and wins at least half the time
+WALLET_BOT_TOKENS_PER_HOUR = 15    # buys more distinct tokens than this per hour = bot, ignored
+WALLET_SIGNAL_MIN_WALLETS = 2      # smart wallets buying the same coin ...
+WALLET_SIGNAL_WINDOW_MIN = 30      # ... within this many minutes -> paper alert
+WALLET_MAX_PENDING = 6000          # memory cap for buys waiting to be judged

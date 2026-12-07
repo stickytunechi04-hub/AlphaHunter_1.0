@@ -119,3 +119,16 @@ python -m unittest discover -s tests -t .
 ```
 
 ⚠ Not financial advice. Scores are heuristics on public DEX data.
+
+
+## 👛 Wallet-following test (silent, paper only)
+
+Reads recent trades of the pools the scanner sees (GeckoTerminal, free, no key),
+remembers each wallet's first buy of each coin, and judges it with the real price
+1 hour later (after 3% costs). Wallets with 5+ judged buys, +10% average and a 50%+
+win rate become "smart"; wallets buying 15+ different coins an hour are treated as
+bots. When 2+ smart wallets buy the same coin within 30 minutes and it passes the
+rug check, a silent **WALLETS** paper alert is recorded and scored in the scorecard
+like every other strategy. Settings: `WALLET_*` in config.py.
+
+    python main.py --check-wallets     # test the trade data source on one live pool

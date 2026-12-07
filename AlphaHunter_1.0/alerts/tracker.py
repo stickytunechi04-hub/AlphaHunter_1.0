@@ -534,11 +534,12 @@ class OutcomeTracker:
 
         names = {"survivor": "🏛 SURVIVOR strategy (older coins) — Telegram",
                  "survivor_loose": "🏛~ SURVIVOR-LOOSE (relaxed rules) — silent",
-                 "launch": "🚀 LAUNCH strategy (new coins) — silent"}
+                 "launch": "🚀 LAUNCH strategy (new coins) — silent",
+                 "wallets": "👛 WALLETS strategy (proven wallets buying) — silent"}
 
         lines = [f"📊 AlphaHunter scorecard — {len(alerts)} alerts tracked"]
 
-        for strategy in ("survivor", "survivor_loose", "launch"):
+        for strategy in ("survivor", "survivor_loose", "launch", "wallets"):
 
             group = [r for r in alerts if r.get("strategy", "launch") == strategy]
 
@@ -562,6 +563,15 @@ class OutcomeTracker:
 
             lines += ["   " + l for l in self.exit_report(strategy=strategy).splitlines()]
             lines += ["   " + l for l in self.fastsell_report(strategy).splitlines()]
+
+        try:
+            from config import WALLET_ENABLED, WALLET_FILE
+            if WALLET_ENABLED and self.history_file and os.path.exists(WALLET_FILE):
+                from wallets.book import WalletBook
+                lines.append("")
+                lines.append(WalletBook(WALLET_FILE).summary())
+        except Exception:
+            pass
 
         lines.append("")
         if not shadow:
@@ -590,7 +600,7 @@ class OutcomeTracker:
         kind = r.get("kind", "alert")
 
         if kind == "alert":
-            prefix = {"survivor": "🏛", "survivor_loose": "🏛~"}.get(r.get("strategy"), "")
+            prefix = {"survivor": "🏛", "survivor_loose": "🏛~", "wallets": "👛"}.get(r.get("strategy"), "")
             return (prefix + r["reason"])[:9]
 
         return {"blocked_safety": "👻RUGCHK", "blocked_copycat": "👻COPY"}.get(kind, "👻" + kind[:7])

@@ -101,6 +101,13 @@ def watch(scanner, notifier, interval, mode):
     ]
     tracker = OutcomeTracker(notifier)
     rejections = {name: RejectionStats() for name in SURVIVOR_RULES}
+
+    from config import WALLET_ENABLED
+    wallet_watch = None
+    if WALLET_ENABLED:
+        from wallets.book import WalletWatcher
+        wallet_watch = WalletWatcher()
+        print(wallet_watch.book.summary())
     rules = managers[-1].rules
 
     def describe(m):
@@ -169,6 +176,26 @@ def watch(scanner, notifier, interval, mode):
                     label = "🏛 SURVIVOR" if name == "survivor" else "🏛~ SURVIVOR-LOOSE"
                     print(f"[{stamp}] " + stats.summary(label))
                     stats.reset()
+
+            # wallet-following test (silent paper alerts; never breaks scanning)
+            if wallet_watch is not None:
+                try:
+                    for coin, wallets in wallet_watch.cycle(coins):
+                        check = safety(coin)
+                        if not check.safe:
+                            print(f"[{stamp}] 👛 {coin['symbol']}: {len(wallets)} smart wallets bought, "
+                                  f"but rug check blocked it")
+                            continue
+                        # (each coin signals only once: the wallet book remembers it)
+                        tracker.record(dict(coin, strategy="wallets", notified=False,
+                                            alert_reason="NEW"),
+                                       note=f"{len(wallets)} smart wallets")
+                        print(f"[{stamp}] 👛 WALLETS paper alert: {coin['symbol']} "
+                              f"({len(wallets)} smart wallets bought)")
+                    if scan_no % 20 == 0:
+                        print(f"[{stamp}] " + wallet_watch.book.summary())
+                except Exception as error:
+                    print(f"[{stamp}] ⚠ Wallet test skipped: {error}")
 
             # result tracking (never let it break scanning)
             try:
@@ -241,6 +268,41 @@ def check_token(chain, address, raw=False):
             print(f"   {key}: {text[:300]}{'…' if len(text) > 300 else ''}")
 
 
+def check_wallets():
+    """Read the trades of one live pool and show how they were understood."""
+
+    from core.scanner import Scanner
+    from wallets.book import GECKO_NETWORK, fetch_trades, parse_trades, WalletBook
+    from config import WALLET_FILE
+
+    coins = Scanner().download(show_report=False)
+    coin = next((c for c in coins if c.get("chain") in GECKO_NETWORK and c.get("pair_address")), None)
+    if coin is None:
+        print("No suitable coin in this scan, try again in a minute.")
+        return
+
+    print(f"\nPool of {coin['symbol']} ({coin['chain']}): {coin['pair_address']}")
+    try:
+        payload = fetch_trades(coin["chain"], coin["pair_address"])
+    except Exception as error:
+        print(f"❌ GeckoTerminal trades failed: {error.__class__.__name__}: {error}")
+        return
+
+    raw = (payload or {}).get("data") or []
+    trades = parse_trades(payload, coin["address"])
+    buys = [t for t in trades if t["kind"] == "buy"]
+    print(f"Raw trades: {len(raw)} · understood: {len(trades)} · buys: {len(buys)} · "
+          f"wallets: {len({t['wallet'] for t in trades})}")
+    print(f"Scanner price ${coin['price']:.10g}")
+    for t in trades[:3]:
+        print(f"   {t['kind']:<4} ${t['usd']:>9.0f}  price ${t['price']:.10g}  {t['wallet']}")
+    if raw:
+        print("\nFirst raw trade (for debugging the parser):")
+        print("   " + json.dumps(raw[0], default=str)[:900])
+    print()
+    print(WalletBook(WALLET_FILE).summary())
+
+
 def main():
 
     parser = argparse.ArgumentParser(description=f"{APP_NAME} scanner")
@@ -265,12 +327,18 @@ def main():
                         help="run the rug check on one token, e.g. --check-token solana <mint>")
     parser.add_argument("--raw", action="store_true",
                         help="with --check-token: also print the raw API fields")
+    parser.add_argument("--check-wallets", action="store_true",
+                        help="test the wallet-following data source on one live pool")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args()
 
     print("=" * 50)
     print(f"🚀 {APP_NAME} v{VERSION}")
     print("=" * 50)
+
+    if args.check_wallets:
+        check_wallets()
+        return
 
     if args.check_token:
         check_token(*args.check_token, raw=args.raw)
