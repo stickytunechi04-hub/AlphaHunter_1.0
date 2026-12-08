@@ -257,13 +257,24 @@ class WalletBook:
 
     def summary(self):
 
-        judged = sum(1 for s in self.stats.values() if s["n"])
-        ready = sum(1 for w, s in self.stats.items()
-                    if s["n"] >= WALLET_MIN_SCORED_BUYS and w not in self.bots)
-        return (f"👛 Wallets: {len(self.stats)} judged · {ready} with {WALLET_MIN_SCORED_BUYS}+ buys · "
+        if not self.stats and not self.pending:
+            return "👛 Wallets: collecting first buys…"
+
+        ready = [(w, s) for w, s in self.stats.items()
+                 if s["n"] >= WALLET_MIN_SCORED_BUYS and w not in self.bots]
+        text = (f"👛 Wallets: {len(self.stats)} judged · {len(ready)} with {WALLET_MIN_SCORED_BUYS}+ buys · "
                 f"{len(self.smart_wallets())} smart · {len(self.bots)} bots ignored · "
-                f"{len(self.pending)} buys waiting 1h to be judged") if judged or self.pending else \
-               "👛 Wallets: collecting first buys…"
+                f"{len(self.pending)} buys waiting 1h to be judged")
+
+        if ready:
+            best = sorted(ready, key=lambda ws: -ws[1]["sum"] / ws[1]["n"])[:3]
+            text += "\n   Best wallets so far (need avg ≥ +%g%% and win ≥ %.0f%% to be smart):" % (
+                WALLET_MIN_AVG_PCT, WALLET_MIN_WIN_RATE * 100)
+            for w, s in best:
+                text += (f"\n      {w[:6]}…{w[-4:]}  {s['n']} buys  avg {s['sum'] / s['n']:+.1f}%  "
+                         f"win {s['wins'] / s['n']:.0%}")
+
+        return text
 
 
 ####################################

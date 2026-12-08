@@ -160,8 +160,8 @@ FASTSELL_MAX_HOURS = 1                 # sell anyway after this long
 # proven wallets buy the same coin. Trades come from GeckoTerminal (free, no key).
 WALLET_ENABLED = True
 WALLET_FILE = "wallet_book.json"
-WALLET_POOLS_PER_CYCLE = 6         # pools whose recent trades are read per cycle
-WALLET_CYCLE_SECONDS = 90          # GeckoTerminal allows ~30 calls/min, stay well under
+WALLET_POOLS_PER_CYCLE = 10        # pools whose recent trades are read per cycle
+WALLET_CYCLE_SECONDS = 60          # ~10 calls/min + trending; GeckoTerminal allows ~30/min
 WALLET_MIN_BUY_USD = 100           # ignore dust buys
 WALLET_EVAL_HOURS = 1              # a buy is judged by the price 1h later
 WALLET_MIN_SCORED_BUYS = 5         # judged buys needed before a wallet can be "smart"

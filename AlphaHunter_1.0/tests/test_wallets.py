@@ -122,3 +122,13 @@ class TestWatcher(unittest.TestCase):
         self.assertEqual(w.cycle([dict(address=TOKEN, chain="solana", pair_address="P",
                                        symbol="X")], now=0), [])
         self.assertEqual(w.errors, 1)
+
+
+class TestSummary(unittest.TestCase):
+
+    def test_shows_best_wallets(self):
+        b = TestBook().book_with_history("WalletAAAA1111", [5, 5, 5, -10, 8])
+        text = b.summary()
+        self.assertIn("1 with 5+ buys", text)
+        self.assertIn("0 smart", text)
+        self.assertIn("Wallet…1111", text)
