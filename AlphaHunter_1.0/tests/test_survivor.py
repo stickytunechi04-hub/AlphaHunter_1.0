@@ -184,3 +184,14 @@ class TestMovementFilters(unittest.TestCase):
         self.assertIn("1 passed", text)
         self.assertIn("too new", text)
         self.assertIn("NEWBIE", text)            # near miss: failed one rule only
+
+
+class TestMoreDiscovery(unittest.TestCase):
+
+    def test_reads_trending_pages_and_top_pools_per_network(self):
+        urls = geckoterminal.source_urls(["solana"])
+        self.assertEqual(len(urls), 5)
+        self.assertTrue(urls[0].endswith("/solana/trending_pools"))
+        self.assertIn("trending_pools?page=3", urls[2])
+        self.assertIn("pools?sort=h24_volume_usd_desc", urls[3])
+        self.assertTrue(urls[4].endswith("&page=2"))

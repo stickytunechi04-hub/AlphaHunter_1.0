@@ -139,7 +139,10 @@ SURVIVOR_REJECT_SUMMARY_SCANS = 20
 
 # GeckoTerminal trending pools (free, no key, ~30 calls/min limit)
 GECKO_NETWORKS = ["solana", "base", "bsc", "eth"]
-GECKO_REFRESH_SECONDS = 120
+GECKO_REFRESH_SECONDS = 180
+GECKO_TRENDING_PAGES = 3        # trending pools, pages 1..N per network (20 pools a page)
+GECKO_TOP_POOL_PAGES = 2        # busiest pools by 24h volume, pages 1..N per network
+# 4 networks x 5 pages = 20 calls per 3 min (~7/min) + wallet test ~10/min: under the ~30/min limit
 
 # Exit simulator: estimated fees + slippage per round trip (buy + sell), in %
 TRADE_COST_PCT = 3.0

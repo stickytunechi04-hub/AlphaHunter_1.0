@@ -16,9 +16,23 @@ import time
 
 import requests
 
-from config import REQUEST_TIMEOUT, GECKO_NETWORKS, GECKO_REFRESH_SECONDS
+from config import (REQUEST_TIMEOUT, GECKO_NETWORKS, GECKO_REFRESH_SECONDS,
+                    GECKO_TRENDING_PAGES, GECKO_TOP_POOL_PAGES)
 
 URL = "https://api.geckoterminal.com/api/v2/networks/{}/trending_pools"
+TOP_URL = "https://api.geckoterminal.com/api/v2/networks/{}/pools?sort=h24_volume_usd_desc"
+
+
+def source_urls(networks=None):
+    """Every list we read: trending pages, then busiest-by-volume pages, per network."""
+
+    urls = []
+    for network in networks or GECKO_NETWORKS:
+        for page in range(1, GECKO_TRENDING_PAGES + 1):
+            urls.append(URL.format(network) + ("" if page == 1 else f"?page={page}"))
+        for page in range(1, GECKO_TOP_POOL_PAGES + 1):
+            urls.append(TOP_URL.format(network) + ("" if page == 1 else f"&page={page}"))
+    return urls
 
 _cache = {"time": 0.0, "addresses": []}
 
@@ -48,11 +62,12 @@ def trending_addresses(now=None, get=None):
 
     addresses = []
     failed = 0
+    urls = source_urls()
 
-    for network in GECKO_NETWORKS:
+    for url in urls:
 
         try:
-            response = get(URL.format(network), timeout=REQUEST_TIMEOUT,
+            response = get(url, timeout=REQUEST_TIMEOUT,
                            headers={"Accept": "application/json"})
             response.raise_for_status()
             pools = response.json().get("data") or []
@@ -65,11 +80,11 @@ def trending_addresses(now=None, get=None):
             if address and address not in addresses:
                 addresses.append(address)
 
-    if failed < len(GECKO_NETWORKS):     # keep the old list if everything failed
+    if failed < len(urls):               # keep the old list if everything failed
         _cache["time"] = now
         _cache["addresses"] = addresses
 
-    print(f"GeckoTerminal trending: {len(addresses)} tokens"
-          + (f" ({failed} networks failed)" if failed else ""))
+    print(f"GeckoTerminal trending + top pools: {len(addresses)} tokens"
+          + (f" ({failed} of {len(urls)} lists failed)" if failed else ""))
 
     return list(_cache["addresses"])
