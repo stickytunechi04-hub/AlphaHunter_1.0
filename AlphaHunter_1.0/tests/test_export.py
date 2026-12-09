@@ -36,3 +36,16 @@ class TestSafeJson(unittest.TestCase):
         for bad in "<>&":
             self.assertNotIn(bad, blob)
         self.assertEqual(json.loads(blob.replace("NaN", "null"))["symbol"], nasty["symbol"])
+
+
+class TestNetlifyHeaders(unittest.TestCase):
+
+    def test_headers_file_forces_html(self):
+        import os, tempfile
+        from dashboard.export import export
+        d = tempfile.mkdtemp()
+        path = os.path.join(d, "h.json")
+        open(path, "w").write("[]")
+        export(out_dir=d, history_file=path, wallet_file="")
+        text = open(os.path.join(d, "_headers")).read()
+        self.assertIn("/index.html\n  Content-Type: text/html", text)
