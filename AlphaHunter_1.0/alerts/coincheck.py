@@ -34,18 +34,40 @@ def looks_like_address(text):
     return bool(SOLANA_ADDRESS.match(text) or EVM_ADDRESS.match(text))
 
 
+COPY_WINDOW_DAYS = 7
+
+
 def search_copies(symbol, get=None):
-    """How many different tokens with exactly this symbol DexScreener knows."""
+    """Tokens with exactly this symbol on DexScreener:
+    {(chain, address lower): {"created": ms, "liquidity": usd}} (best pool per token)."""
 
     get = get or requests.get
     r = get(SEARCH_URL.format(requests.utils.quote(symbol)), timeout=REQUEST_TIMEOUT)
     r.raise_for_status()
-    tokens = set()
+    tokens = {}
     for pair in r.json().get("pairs") or []:
         base = pair.get("baseToken") or {}
-        if str(base.get("symbol", "")).strip().upper() == symbol.strip().upper() and base.get("address"):
-            tokens.add((pair.get("chainId"), base["address"].lower()))
-    return len(tokens)
+        if str(base.get("symbol", "")).strip().upper() != symbol.strip().upper() or not base.get("address"):
+            continue
+        key = (pair.get("chainId"), base["address"].lower())
+        liq = ((pair.get("liquidity") or {}).get("usd")) or 0
+        created = pair.get("pairCreatedAt") or 0
+        old = tokens.get(key)
+        if old is None or liq > old["liquidity"]:
+            tokens[key] = {"created": created, "liquidity": liq}
+    return tokens
+
+
+def copy_summary(tokens, chain, address, now):
+    """-> (recent same-chain tokens incl. this one, all-time count, is this the biggest of the recent ones)"""
+
+    me = (chain, address.lower())
+    cutoff = (now - COPY_WINDOW_DAYS * 86400) * 1000
+    recent = {k: v for k, v in tokens.items()
+              if k[0] == chain and (k == me or not v["created"] or v["created"] >= cutoff)}
+    recent.setdefault(me, {"created": 0, "liquidity": 0})
+    biggest = max(recent, key=lambda k: recent[k]["liquidity"])
+    return len(recent), len(tokens | {me: None}), biggest == me
 
 
 def _blocked_before(chain, address, path=SAFETY_BLOCKED_FILE):
@@ -111,11 +133,24 @@ def check_coin(address, market=None, safety=None, copies=None, now=None, blocked
     if earlier:
         report["flags"].append("AlphaHunter blocked this coin earlier: " + "; ".join(earlier.get("reasons", [])[:2]))
 
-    # 2. copycats
+    # 2. copycats: same chain, made in the last week (old tokens with a common name don't count)
     try:
-        report["copies"] = copies(coin["symbol"])
-        if report["copies"] >= 2:
-            report["flags"].append(f"copycat name: {report['copies']} different tokens called {coin['symbol']}")
+        found = copies(coin["symbol"])
+        if isinstance(found, int):                 # simple count (tests / old callers)
+            recent, total, biggest = found, found, False
+        else:
+            found[(chain, coin["address"].lower())] = {"created": coin.get("pair_created") or 0,
+                                                       "liquidity": coin["liquidity"]}
+            recent, total, biggest = copy_summary(found, chain, coin["address"], now)
+        report["copies"] = recent
+        report["copies_total"] = total
+        report["copy_is_biggest"] = biggest
+        if recent >= 2 and not biggest:
+            report["flags"].append(f"copycat name: {recent} tokens called {coin['symbol']} on {chain} this week "
+                                   "— this is NOT the biggest one")
+        elif recent >= 2:
+            report["notes"].append(f"{recent} tokens called {coin['symbol']} on {chain} this week — this is the "
+                                   "biggest (likely the original). Double-check the address.")
     except Exception:
         report["copies"] = None
 
@@ -131,6 +166,9 @@ def check_coin(address, market=None, safety=None, copies=None, now=None, blocked
         report["flags"].append(f"brand new ({age * 60:.0f} min old) — most rugs happen in the first hours")
     if coin["sells_1h"] > coin["buys_1h"] * 1.5 and coin["sells_1h"] >= 20:
         report["flags"].append(f"heavy selling last hour ({coin['buys_1h']} buys / {coin['sells_1h']} sells)")
+    if coin["price_change_1h"] <= -20:
+        report["flags"].append(f"dumping now: {coin['price_change_1h']:.0f}% in the last hour"
+                               + (f" after {coin['price_change_24h']:+.0f}% in 24h" if coin["price_change_24h"] >= 100 else ""))
     if coin["price_change_24h"] <= -50:
         report["flags"].append(f"down {coin['price_change_24h']:.0f}% in 24h")
 
@@ -176,13 +214,15 @@ def format_report(r):
 
     s = r["safety"]
     if s["safe"] is True and s["status"] == "checked":
-        lines.append(f"🛡 Rug check: passed {html.escape(s['note'])}")
+        note = s["note"].replace("🛡", "").strip()
+        lines.append(f"🛡 Rug check passed: {html.escape(note)}")
     if r.get("insiders") is not None or r.get("top10") is not None:
         ins = "?" if r.get("insiders") is None else f"{r['insiders']:.0f}%"
         top = "?" if r.get("top10") is None else f"{r['top10']:.0f}%"
         lines.append(f"👥 Insiders hold {ins} · top-10 wallets {top} (excl. pools)")
     if r.get("copies") == 1:
-        lines.append("👯 Unique name (no copycats found)")
+        extra = f" ({r['copies_total'] - 1} older/other-chain tokens share the name)" if r.get("copies_total", 1) > 1 else ""
+        lines.append("👯 No copycats this week" + extra)
 
     if r["flags"]:
         lines.append("")

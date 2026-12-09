@@ -19,9 +19,10 @@ def pair(liq=300_000, mcap=3_000_000, days=10, buys=300, sells=200, h24=20.0, sy
 
 
 def run(pairs, safe=True, reasons=(), copies=1):
+    copies_fn = copies if callable(copies) else (lambda s: copies)
     return check_coin(MINT, market=lambda a: pairs,
                       safety=lambda c, a: (SafetyResult(safe, list(reasons), "(score 1)"), None),
-                      copies=lambda s: copies, now=NOW, blocked_file=None)
+                      copies=copies_fn, now=NOW, blocked_file=None)
 
 
 class TestCoinCheck(unittest.TestCase):
@@ -72,3 +73,31 @@ class TestCheckCommand(unittest.TestCase):
         self.assertEqual(bot.answer("/check " + MINT), "REPORT " + MINT)
         self.assertIn("/check ADDRESS", bot.answer("/check hello"))
         self.assertIsNone(bot.answer("hello there"))
+
+
+class TestCopycatDetail(unittest.TestCase):
+
+    def tokens(self, *items):
+        return {(c, a.lower()): {"created": int((NOW - d * 86400) * 1000), "liquidity": l} for c, a, d, l in items}
+
+    def test_old_and_other_chain_names_dont_count(self):
+        found = self.tokens(("solana", "OLD1", 30, 900_000), ("base", "B1", 1, 900_000))
+        r = run([pair()], copies=lambda s: dict(found))
+        self.assertEqual(r["copies"], 1)
+        self.assertEqual(r["verdict"], "clear")
+        self.assertIn("No copycats this week (2 older/other-chain", format_report(r))
+
+    def test_smaller_clone_is_flagged_biggest_gets_note(self):
+        found = self.tokens(("solana", "BIGGER", 1, 5_000_000))
+        r = run([pair()], copies=lambda s: dict(found))
+        self.assertIn("NOT the biggest", " ".join(r["flags"]))
+        found = self.tokens(("solana", "SMALLER", 1, 1_000))
+        r = run([pair()], copies=lambda s: dict(found))
+        self.assertFalse(r["flags"])
+        self.assertIn("likely the original", " ".join(r["notes"]))
+
+    def test_dump_after_pump(self):
+        p = pair(h24=360.0)
+        p["priceChange"]["h1"] = -26
+        r = run([p])
+        self.assertIn("dumping now: -26% in the last hour after +360% in 24h", r["flags"])
