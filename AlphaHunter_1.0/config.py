@@ -198,3 +198,7 @@ PUBLIC_CONTACT_TEXT = "Get notified"
 # Free Netlify plan ≈ 20 updates/month, so every 48h (≈15/month). None = off.
 PUBLIC_UPDATE_HOURS = 48
 PUBLIC_STATE_FILE = "publish_state.json"
+
+# Visitor counts for the public page (Cloudflare Web Analytics: free, no cookies,
+# counts only — never names). Paste the token from Cloudflare here, e.g. "abc123...".
+PUBLIC_ANALYTICS_TOKEN = None

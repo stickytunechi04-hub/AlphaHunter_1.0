@@ -49,3 +49,18 @@ class TestNetlifyHeaders(unittest.TestCase):
         export(out_dir=d, history_file=path, wallet_file="")
         text = open(os.path.join(d, "_headers")).read()
         self.assertIn("/index.html\n  Content-Type: text/html", text)
+
+
+class TestAnalytics(unittest.TestCase):
+
+    def test_beacon_only_when_token_set(self):
+        import os, tempfile
+        from unittest import mock
+        from dashboard.export import export
+        d = tempfile.mkdtemp()
+        path = os.path.join(d, "h.json")
+        open(path, "w").write("[]")
+        page = lambda: open(export(out_dir=d, history_file=path, wallet_file="")[0], encoding="utf-8").read()
+        self.assertNotIn("cloudflareinsights", page())
+        with mock.patch("config.PUBLIC_ANALYTICS_TOKEN", "tok123"):
+            self.assertIn('data-cf-beacon=\'{"token": "tok123"}\'', page())

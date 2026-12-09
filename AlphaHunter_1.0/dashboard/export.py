@@ -58,6 +58,11 @@ def export(out_dir="site", history_file=None, wallet_file=None, contact_url=None
 
     blob = safe_json(payload)
     page = page.replace("<!--STATIC_DATA-->", f"<script>window.STATIC_DATA = {blob};</script>", 1)
+    from config import PUBLIC_ANALYTICS_TOKEN
+    if PUBLIC_ANALYTICS_TOKEN:
+        beacon = json.dumps({"token": str(PUBLIC_ANALYTICS_TOKEN)}).replace("<", "")
+        page = page.replace("</body>", "<script defer src=\"https://static.cloudflareinsights.com/beacon.min.js\" "
+                            f"data-cf-beacon='{beacon}'></script>\n</body>", 1)
     page = page.replace("<title>AlphaHunter</title>", "<title>AlphaHunter — transparent results</title>", 1)
 
     os.makedirs(out_dir, exist_ok=True)
