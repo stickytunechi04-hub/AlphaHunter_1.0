@@ -142,3 +142,10 @@ Opens http://127.0.0.1:8050 in your browser: each strategy's status (Testing /
 Promising / Proven / Losing), progress to 30 results, every sell plan, the rug
 check and copycat filter, smart wallets, and a searchable signal list. It only
 reads the bot's files and is reachable from this PC only. Refreshes every minute.
+
+
+## 🤖 Telegram commands
+
+While the live watch runs, type in your bot chat: `/status`, `/scorecard`,
+`/signals`, `/wallets`, `/help`. Only your own chat (TELEGRAM_CHAT_ID) gets answers;
+commands are read-only.

@@ -120,6 +120,14 @@ def watch(scanner, notifier, interval, mode):
           f"risk ≤ {rules['risk']}) · scan every {interval}s"
     )
 
+    info = {"started": time.time(), "scan_no": 0, "last_scan": None, "failures": 0}
+
+    from alerts.telegram import TelegramNotifier
+    if isinstance(notifier, TelegramNotifier) and notifier.configured:
+        from alerts.commands import CommandBot
+        CommandBot(notifier.token, notifier.chat_id, notifier.send, lambda: dict(info)).start()
+        summary += "\nType /help in Telegram for commands"
+
     print(f"\n👁  Live watch started\n{summary}")
     print("   Press Ctrl+C to stop.\n")
 
@@ -143,6 +151,7 @@ def watch(scanner, notifier, interval, mode):
             if failures:
                 print(f"[{stamp}] ✅ Connection back after {failures} failed scan(s)")
             failures = 0
+            info.update(scan_no=scan_no, last_scan=time.time(), failures=0)
 
             results = []
 
@@ -219,6 +228,7 @@ def watch(scanner, notifier, interval, mode):
 
         except Exception as error:
             failures += 1
+            info["failures"] = failures
             print(f"[{stamp}] ⚠ Scan failed ({failures} in a row): {error}")
 
         # back off when the network keeps failing (max 2 min), and say so
