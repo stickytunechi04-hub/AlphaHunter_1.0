@@ -139,11 +139,13 @@ SURVIVOR_REJECT_SUMMARY_SCANS = 20
 
 # GeckoTerminal trending pools (free, no key, ~30 calls/min limit)
 GECKO_NETWORKS = ["solana", "base", "bsc", "eth"]
-GECKO_REFRESH_SECONDS = 180
+GECKO_REFRESH_SECONDS = 600
 GECKO_TRENDING_PAGES = 3        # trending pools, pages 1..N per network (20 pools a page)
 GECKO_TOP_POOL_PAGES = 2        # busiest pools by 24h volume, pages 1..N per network
-GECKO_LISTS_PER_SCAN = 3        # lists fetched per scan (spread out: no bursts)
-# 20 lists, 3 per 30s scan (~6/min) + wallet test ~10/min: under the ~30/min limit
+GECKO_LISTS_PER_SCAN = 1        # lists fetched per scan (spread out: no bursts)
+GECKO_CALLS_PER_MIN = 8         # shared budget for ALL GeckoTerminal calls (free API answers 429 above ~10)
+GECKO_COOLDOWN_SECONDS = 60     # after a 429, pause every GeckoTerminal call this long
+# 20 lists, 1 per 30s scan (~2/min, full refresh ~10 min) + wallet test ~5/min = ~7/min
 
 # Exit simulator: estimated fees + slippage per round trip (buy + sell), in %
 TRADE_COST_PCT = 3.0
@@ -175,8 +177,8 @@ SELL_PLANS = {
 # proven wallets buy the same coin. Trades come from GeckoTerminal (free, no key).
 WALLET_ENABLED = True
 WALLET_FILE = "wallet_book.json"
-WALLET_POOLS_PER_CYCLE = 10        # pools whose recent trades are read per cycle
-WALLET_CYCLE_SECONDS = 60          # ~10 calls/min + trending; GeckoTerminal allows ~30/min
+WALLET_POOLS_PER_CYCLE = 5         # pools whose recent trades are read per cycle
+WALLET_CYCLE_SECONDS = 60          # ~5 calls/min; all GeckoTerminal calls share GECKO_CALLS_PER_MIN
 WALLET_MIN_BUY_USD = 100           # ignore dust buys
 WALLET_EVAL_HOURS = 1              # a buy is judged by the price 1h later
 WALLET_MIN_SCORED_BUYS = 5         # judged buys needed before a wallet can be "smart"

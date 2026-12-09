@@ -129,6 +129,8 @@ class TestGeckoTerminal(unittest.TestCase):
         self.assertEqual(geckoterminal.token_address({"relationships": {"base_token": {"data": {"id": "eth_0xAbC_d"}}}}), "0xAbC_d")
 
     def test_spread_out_dedup_retry(self):
+        from api import gecko_limit
+        gecko_limit.limiter = gecko_limit.Limiter(per_minute=1000)
         geckoterminal._lists.clear()
         geckoterminal._errors.clear()
         calls = []
@@ -207,3 +209,35 @@ class TestMoreDiscovery(unittest.TestCase):
         self.assertIn("trending_pools?page=3", urls[2])
         self.assertIn("pools?sort=h24_volume_usd_desc", urls[3])
         self.assertTrue(urls[4].endswith("&page=2"))
+
+
+class TestGeckoLimiter(unittest.TestCase):
+
+    def test_budget_per_minute_and_cooldown(self):
+        from api.gecko_limit import Limiter
+        lim = Limiter(per_minute=3, cooldown_seconds=60)
+        self.assertEqual([lim.take(0), lim.take(1), lim.take(2), lim.take(3)], [True, True, True, False])
+        self.assertTrue(lim.take(61))                      # oldest call left the window
+        lim.cooldown(70)
+        self.assertFalse(lim.take(100))                    # paused after a 429
+        self.assertTrue(lim.take(131))
+
+    def test_429_pauses_discovery(self):
+        from api import gecko_limit
+        import requests
+        gecko_limit.limiter = gecko_limit.Limiter(per_minute=100)
+        geckoterminal._lists.clear()
+        geckoterminal._errors.clear()
+        calls = []
+
+        def get(url, **kw):
+            calls.append(url)
+            response = requests.Response()
+            response.status_code = 429
+            raise requests.HTTPError(response=response)
+
+        geckoterminal.trending_addresses(now=5_000, get=get, per_call=3)
+        self.assertEqual(len(calls), 1)                    # stopped at the first 429
+        geckoterminal.trending_addresses(now=5_030, get=get, per_call=3)
+        self.assertEqual(len(calls), 1)                    # still cooling down
+        self.assertIn("429", " ".join(geckoterminal._errors.values()))

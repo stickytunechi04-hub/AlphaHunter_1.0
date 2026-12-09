@@ -104,8 +104,9 @@ class TestWatcher(unittest.TestCase):
             calls.append(pool)
             return payload(trade("W"))
 
+        from api.gecko_limit import Limiter
         w = WalletWatcher(book=WalletBook(path=None), fetch=fetch, price_lookup=lambda r: {},
-                          pools_per_cycle=2, cycle_seconds=90)
+                          pools_per_cycle=2, cycle_seconds=90, limiter=Limiter(per_minute=100))
         coins = [dict(address=TOKEN, chain="solana", pair_address=f"P{i}", volume_1h=i, symbol="X")
                  for i in range(3)] + [dict(address="Z", chain="robinhood", pair_address="PZ", symbol="Z")]
         w.cycle(coins, now=0)
@@ -118,7 +119,9 @@ class TestWatcher(unittest.TestCase):
     def test_fetch_errors_do_not_break(self):
         def fetch(chain, pool):
             raise ConnectionError("down")
-        w = WalletWatcher(book=WalletBook(path=None), fetch=fetch, price_lookup=lambda r: {})
+        from api.gecko_limit import Limiter
+        w = WalletWatcher(book=WalletBook(path=None), fetch=fetch, price_lookup=lambda r: {},
+                          limiter=Limiter(per_minute=100))
         self.assertEqual(w.cycle([dict(address=TOKEN, chain="solana", pair_address="P",
                                        symbol="X")], now=0), [])
         self.assertEqual(w.errors, 1)
@@ -132,3 +135,17 @@ class TestSummary(unittest.TestCase):
         self.assertIn("1 with 5+ buys", text)
         self.assertIn("0 smart", text)
         self.assertIn("Wallet…1111", text)
+
+
+class TestWalletRateLimit(unittest.TestCase):
+
+    def test_shared_budget_caps_wallet_calls(self):
+        from api.gecko_limit import Limiter
+        calls = []
+        w = WalletWatcher(book=WalletBook(path=None), fetch=lambda c, p: calls.append(p) or payload(),
+                          price_lookup=lambda r: {}, pools_per_cycle=10, cycle_seconds=0,
+                          limiter=Limiter(per_minute=4))
+        coins = [dict(address=f"T{i}", chain="solana", pair_address=f"P{i}", volume_1h=i, symbol="X")
+                 for i in range(10)]
+        w.cycle(coins, now=0)
+        self.assertEqual(len(calls), 4)

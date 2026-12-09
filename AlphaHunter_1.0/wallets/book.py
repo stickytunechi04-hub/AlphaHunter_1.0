@@ -284,7 +284,7 @@ class WalletBook:
 class WalletWatcher:
 
     def __init__(self, book=None, fetch=fetch_trades, price_lookup=None, pools_per_cycle=None,
-                 cycle_seconds=None):
+                 cycle_seconds=None, limiter=None):
 
         from config import WALLET_POOLS_PER_CYCLE, WALLET_CYCLE_SECONDS
         from alerts.tracker import dexscreener_prices
@@ -298,6 +298,10 @@ class WalletWatcher:
         self.sampled = {}        # pool -> last time its trades were read
         self.coins = {}          # (chain, token) -> latest coin snapshot
         self.errors = 0
+        if limiter is None:
+            from api.gecko_limit import limiter as shared
+            limiter = shared
+        self.limiter = limiter
 
     def cycle(self, coins, now=None):
         """Read trades, judge old buys. Returns [(coin, smart wallets)] signals."""
@@ -316,12 +320,19 @@ class WalletWatcher:
         candidates = [c for c in coins if c.get("pair_address") and c.get("chain") in GECKO_NETWORK]
         candidates.sort(key=lambda c: (self.sampled.get(c["pair_address"], float("-inf")), -c.get("volume_1h", 0)))
 
+        from api.gecko_limit import is_rate_limited
+
         for c in candidates[:self.pools_per_cycle]:
+            if not self.limiter.take(now):
+                break                         # shared GeckoTerminal budget used up
             self.sampled[c["pair_address"]] = now
             try:
                 payload = self.fetch(c["chain"], c["pair_address"])
-            except Exception:
+            except Exception as error:
                 self.errors += 1
+                if is_rate_limited(error):
+                    self.limiter.cooldown(now)
+                    break
                 continue
             self.book.add_trades(c["chain"], c["address"], c["pair_address"],
                                  parse_trades(payload, c["address"]), now)

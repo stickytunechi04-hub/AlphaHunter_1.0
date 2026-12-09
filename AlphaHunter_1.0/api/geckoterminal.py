@@ -79,8 +79,12 @@ def trending_addresses(now=None, get=None, per_call=None):
              and now >= _lists.get(u, {}).get("retry", float("-inf"))]
     stale.sort(key=lambda u: _lists.get(u, {}).get("time", float("-inf")))
 
+    from api.gecko_limit import limiter, is_rate_limited
+
     fetched = 0
     for url in stale[:per_call]:
+        if not limiter.take(now):
+            break
         entry = _lists.setdefault(url, {"addresses": []})
         try:
             response = get(url, timeout=REQUEST_TIMEOUT, headers={"Accept": "application/json"})
@@ -89,6 +93,9 @@ def trending_addresses(now=None, get=None, per_call=None):
         except Exception as error:
             _errors[url] = _error_kind(error)
             entry["retry"] = now + 60
+            if is_rate_limited(error):
+                limiter.cooldown(now)
+                break
             continue
         found = []
         for pool in pools:
