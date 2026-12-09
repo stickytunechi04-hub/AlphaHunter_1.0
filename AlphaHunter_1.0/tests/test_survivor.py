@@ -128,8 +128,10 @@ class TestGeckoTerminal(unittest.TestCase):
         self.assertEqual(geckoterminal.token_address({"relationships": {}}), None)
         self.assertEqual(geckoterminal.token_address({"relationships": {"base_token": {"data": {"id": "eth_0xAbC_d"}}}}), "0xAbC_d")
 
-    def test_fetch_dedup_and_partial_failure(self):
-        geckoterminal._cache.update(time=0, addresses=[])
+    def test_spread_out_dedup_retry(self):
+        geckoterminal._lists.clear()
+        geckoterminal._errors.clear()
+        calls = []
 
         class R:
             def __init__(self, data): self.data = data
@@ -137,15 +139,25 @@ class TestGeckoTerminal(unittest.TestCase):
             def json(self): return self.data
 
         def get(url, **kw):
+            calls.append(url)
             if "/eth/" in url:
                 raise ConnectionError("blocked")
             ids = ["solana_A", "solana_A", "base_B"]
             return R({"data": [{"relationships": {"base_token": {"data": {"id": i}}}} for i in ids]})
 
-        out = geckoterminal.trending_addresses(now=10_000, get=get)
+        urls = geckoterminal.source_urls()
+        out = geckoterminal.trending_addresses(now=10_000, get=get, per_call=3)
         self.assertEqual(out, ["A", "B"])
-        # cached: no new calls within refresh window
-        self.assertEqual(geckoterminal.trending_addresses(now=10_010, get=None), ["A", "B"])
+        self.assertEqual(len(calls), 3)                       # no burst: 3 lists per call
+        for i in range(1, 10):                                # later scans fetch the rest
+            geckoterminal.trending_addresses(now=10_000 + i * 30, get=get, per_call=3)
+        self.assertEqual(set(calls), set(urls))               # every list tried
+        eth_calls = [c for c in calls if "/eth/" in c]
+        self.assertGreater(len(eth_calls), 5)                 # failed lists are retried ...
+        self.assertTrue(all(geckoterminal._lists[u]["addresses"] for u in urls if "/eth/" not in u))
+        before = len(calls)
+        geckoterminal.trending_addresses(now=10_000 + 10 * 30 + 1, get=lambda *a, **k: 1 / 0, per_call=0)
+        self.assertEqual(len(calls), before)                  # per_call=0: cache only
 
 
 if __name__ == "__main__":

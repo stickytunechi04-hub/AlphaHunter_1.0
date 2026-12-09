@@ -207,7 +207,9 @@ def watch(scanner, notifier, interval, mode):
                         print(f"[{stamp}] 👛 WALLETS paper alert: {coin['symbol']} "
                               f"({len(wallets)} smart wallets bought)")
                     if scan_no % 20 == 0:
-                        print(f"[{stamp}] " + wallet_watch.book.summary())
+                        print(f"[{stamp}] " + wallet_watch.book.summary()
+                              + (f"\n   ⚠ {wallet_watch.errors} trade downloads failed so far"
+                                 if wallet_watch.errors else ""))
                 except Exception as error:
                     print(f"[{stamp}] ⚠ Wallet test skipped: {error}")
 

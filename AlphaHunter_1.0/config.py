@@ -142,7 +142,8 @@ GECKO_NETWORKS = ["solana", "base", "bsc", "eth"]
 GECKO_REFRESH_SECONDS = 180
 GECKO_TRENDING_PAGES = 3        # trending pools, pages 1..N per network (20 pools a page)
 GECKO_TOP_POOL_PAGES = 2        # busiest pools by 24h volume, pages 1..N per network
-# 4 networks x 5 pages = 20 calls per 3 min (~7/min) + wallet test ~10/min: under the ~30/min limit
+GECKO_LISTS_PER_SCAN = 3        # lists fetched per scan (spread out: no bursts)
+# 20 lists, 3 per 30s scan (~6/min) + wallet test ~10/min: under the ~30/min limit
 
 # Exit simulator: estimated fees + slippage per round trip (buy + sell), in %
 TRADE_COST_PCT = 3.0
