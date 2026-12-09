@@ -24,3 +24,15 @@ class TestExport(unittest.TestCase):
         self.assertEqual(payload["wallets"]["top"][0]["wallet"], "WALL…7890")
         self.assertEqual(payload["public"]["contact_url"], "https://t.me/x")
         self.assertNotIn("<!--STATIC_DATA-->", page)
+
+
+class TestSafeJson(unittest.TestCase):
+
+    def test_coin_names_cannot_break_the_page(self):
+        import json
+        from dashboard.export import safe_json
+        nasty = {"symbol": "<!--<script></script>&", "x": float("nan")}
+        blob = safe_json(nasty)
+        for bad in "<>&":
+            self.assertNotIn(bad, blob)
+        self.assertEqual(json.loads(blob.replace("NaN", "null"))["symbol"], nasty["symbol"])

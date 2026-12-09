@@ -395,6 +395,10 @@ function render() {
 
 async function load() {
   if (window.STATIC_DATA) { S.data = window.STATIC_DATA; render(); return; }
+  if (location.protocol === "file:" || !/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) {
+    $("live").innerHTML = `<span class="dot bad"></span><span>Results couldn't load — re-export the page (python main.py --export-site)</span>`;
+    return;
+  }
   try {
     const r = await fetch("/api/data", { cache: "no-store" });
     const d = await r.json();

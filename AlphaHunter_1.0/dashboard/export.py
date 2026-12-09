@@ -27,6 +27,15 @@ def public_data(snapshot, contact_url=None, contact_text=None):
     return snapshot
 
 
+def safe_json(payload):
+    """JSON that can sit inside <script> whatever coin names contain (<!--, </script>, ...)."""
+
+    blob = json.dumps(payload, ensure_ascii=True, default=str)
+    for ch, esc in (("<", "\\u003c"), (">", "\\u003e"), ("&", "\\u0026")):
+        blob = blob.replace(ch, esc)
+    return blob
+
+
 def export(out_dir="site", history_file=None, wallet_file=None, contact_url=None, contact_text=None):
 
     from config import PUBLIC_CONTACT_URL, PUBLIC_CONTACT_TEXT
@@ -38,7 +47,7 @@ def export(out_dir="site", history_file=None, wallet_file=None, contact_url=None
     with open(STATIC, encoding="utf-8") as f:
         page = f.read()
 
-    blob = json.dumps(payload).replace("</", "<\\/")       # can't close the script tag early
+    blob = safe_json(payload)
     page = page.replace("<!--STATIC_DATA-->", f"<script>window.STATIC_DATA = {blob};</script>", 1)
     page = page.replace("<title>AlphaHunter</title>", "<title>AlphaHunter — transparent results</title>", 1)
 
