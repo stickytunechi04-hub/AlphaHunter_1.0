@@ -153,6 +153,17 @@ FASTSELL_TAKE_PROFIT = [20, 30, 50]
 FASTSELL_STOP_LOSS = [None, 20]        # None = no stop-loss
 FASTSELL_MAX_HOURS = 1                 # sell anyway after this long
 
+# Daily Telegram summary at this hour (PC local time, 0-23). None = off.
+DAILY_SUMMARY_HOUR = 21
+DAILY_STATE_FILE = "daily_state.json"
+
+# Sell plan shown in Telegram alerts + reminders (only for strategies that notify).
+# Based on the best fast-sell result so far for survivor; re-check as data grows.
+SELL_PLANS = {
+    "survivor": {"take_profit": 30, "max_hours": 1},
+    "wallets": {"take_profit": 30, "max_hours": 1},
+}
+
 # ==========================================
 # WALLET-FOLLOWING test (paper only, silent)
 # ==========================================
@@ -171,3 +182,8 @@ WALLET_BOT_TOKENS_PER_HOUR = 15    # buys more distinct tokens than this per hou
 WALLET_SIGNAL_MIN_WALLETS = 2      # smart wallets buying the same coin ...
 WALLET_SIGNAL_WINDOW_MIN = 30      # ... within this many minutes -> paper alert
 WALLET_MAX_PENDING = 6000          # memory cap for buys waiting to be judged
+
+# Public results page (python main.py --export-site). Optional button, e.g. your
+# Telegram channel: PUBLIC_CONTACT_URL = "https://t.me/yourchannel"
+PUBLIC_CONTACT_URL = None
+PUBLIC_CONTACT_TEXT = "Get notified"

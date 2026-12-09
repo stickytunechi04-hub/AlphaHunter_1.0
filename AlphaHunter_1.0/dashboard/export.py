@@ -1,0 +1,50 @@
+"""
+Public results page: a single self-contained HTML file with a snapshot of the
+results baked in. Host it anywhere static (e.g. Netlify Drop) — no server needed.
+
+    python main.py --export-site        # writes site/index.html
+"""
+
+import json
+import os
+import time
+
+from dashboard import data
+
+STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "index.html")
+
+
+def public_data(snapshot, contact_url=None, contact_text=None):
+    """Same data as the private dashboard, minus things that shouldn't be public."""
+
+    snapshot = dict(snapshot)
+    if snapshot.get("wallets"):
+        w = dict(snapshot["wallets"])
+        w["top"] = [dict(x, wallet=x["wallet"][:4] + "…" + x["wallet"][-4:]) for x in w["top"]]
+        snapshot["wallets"] = w
+    snapshot["data_updated"] = snapshot["generated"]
+    snapshot["public"] = {"contact_url": contact_url, "contact_text": contact_text}
+    return snapshot
+
+
+def export(out_dir="site", history_file=None, wallet_file=None, contact_url=None, contact_text=None):
+
+    from config import PUBLIC_CONTACT_URL, PUBLIC_CONTACT_TEXT
+
+    snapshot = data.build(history_file or data.TRACK_HISTORY_FILE,
+                          wallet_file if wallet_file is not None else data.WALLET_FILE)
+    payload = public_data(snapshot, contact_url or PUBLIC_CONTACT_URL, contact_text or PUBLIC_CONTACT_TEXT)
+
+    with open(STATIC, encoding="utf-8") as f:
+        page = f.read()
+
+    blob = json.dumps(payload).replace("</", "<\\/")       # can't close the script tag early
+    page = page.replace("<!--STATIC_DATA-->", f"<script>window.STATIC_DATA = {blob};</script>", 1)
+    page = page.replace("<title>AlphaHunter</title>", "<title>AlphaHunter — transparent results</title>", 1)
+
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, "index.html")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(page)
+
+    return path, payload

@@ -251,3 +251,43 @@ class TestFastSell(unittest.TestCase):
         text = self.t.fastsell_report("launch")
         self.assertIn("Sell at +30%, stop at -20%", text)
         self.assertIn("Needs 30+ results", text)
+
+
+class TestSellPlan(unittest.TestCase):
+
+    def setUp(self):
+        self.n = FakeNotifier()
+        self.prices = {}
+        self.t = OutcomeTracker(self.n, history_file=None, checkpoints=[1, 6, 24],
+                                price_lookup=lambda records: dict(self.prices))
+
+    def survivor(self, addr="S1"):
+        c = coin(addr=addr)
+        c.update(strategy="survivor", notified=True)
+        self.t.record(c, now=0)
+
+    def test_target_hit_sends_sell_once(self):
+        self.survivor()
+        self.t.update_peaks([coin(price=1.35, addr="S1")], now=600)
+        self.t.update_peaks([coin(price=1.40, addr="S1")], now=700)
+        sells = [m for m in self.n.messages if "Sell plan: SELL now" in m]
+        self.assertEqual(len(sells), 1)
+        self.assertIn("hit +30%", sells[0])
+        self.prices[("solana", "S1")] = 1.2
+        self.t.check_due(now=3600)
+        self.assertNotIn("SELL now", self.n.messages[-1])          # already told at the target
+
+    def test_one_hour_reminder_when_target_missed(self):
+        self.survivor()
+        self.prices[("solana", "S1")] = 1.08
+        self.t.check_due(now=3600)
+        self.assertIn("Sell plan: SELL now", self.n.messages[-1])
+        self.prices[("solana", "S1")] = 1.5
+        self.t.check_due(now=6 * 3600)
+        self.assertNotIn("SELL now", self.n.messages[-1])          # only once
+
+    def test_launch_gets_no_plan(self):
+        self.t.record(coin(addr="L1"), now=0)                        # launch strategy, no plan
+        self.prices[("solana", "L1")] = 1.08
+        self.t.check_due(now=3600)
+        self.assertNotIn("Sell plan", self.n.messages[-1])

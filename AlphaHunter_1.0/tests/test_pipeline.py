@@ -87,3 +87,14 @@ class TestSingleInstance(unittest.TestCase):
         self.assertEqual(subprocess.call([sys.executable, "-c", code]), 3)   # other process: refused
         single_instance.release()
         self.assertEqual(subprocess.call([sys.executable, "-c", code]), 0)   # free again
+
+
+class TestMainImports(unittest.TestCase):
+
+    def test_main_module_compiles_and_has_all_commands(self):
+        import main
+        self.assertTrue(callable(main.watch))
+        import inspect
+        src = inspect.getsource(main.main)
+        for flag in ("--dashboard", "--export-site", "--check-coin", "--check-wallets", "--scorecard"):
+            self.assertIn(flag, src)

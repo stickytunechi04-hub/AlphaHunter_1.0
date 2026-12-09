@@ -18,6 +18,7 @@ Usage:
 
 import argparse
 import json
+import os
 import time
 from datetime import datetime
 
@@ -128,6 +129,9 @@ def watch(scanner, notifier, interval, mode):
         CommandBot(notifier.token, notifier.chat_id, notifier.send, lambda: dict(info)).start()
         summary += "\nType /help in Telegram for commands"
 
+    from alerts.daily import DailySummary
+    daily = DailySummary(notifier.send)
+
     print(f"\n👁  Live watch started\n{summary}")
     print("   Press Ctrl+C to stop.\n")
 
@@ -206,6 +210,12 @@ def watch(scanner, notifier, interval, mode):
                         print(f"[{stamp}] " + wallet_watch.book.summary())
                 except Exception as error:
                     print(f"[{stamp}] ⚠ Wallet test skipped: {error}")
+
+            try:
+                if daily.maybe_send():
+                    print(f"[{stamp}] 🌙 Daily summary sent")
+            except Exception as error:
+                print(f"[{stamp}] ⚠ Daily summary skipped: {error}")
 
             # result tracking (never let it break scanning)
             try:
@@ -342,6 +352,10 @@ def main():
                         help="open the dashboard in your browser (http://127.0.0.1:8050)")
     parser.add_argument("--port", type=int, default=8050, help=argparse.SUPPRESS)
     parser.add_argument("--no-browser", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--export-site", action="store_true",
+                        help="write site/index.html: public results page to upload anywhere")
+    parser.add_argument("--check-coin", metavar="ADDRESS",
+                        help="safety report for any coin address (same as /check in Telegram)")
     parser.add_argument("--check-wallets", action="store_true",
                         help="test the wallet-following data source on one live pool")
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -358,6 +372,21 @@ def main():
 
     if args.check_wallets:
         check_wallets()
+        return
+
+    if args.export_site:
+        from dashboard.export import export
+        path, payload = export()
+        print(f"\n✅ Public page written: {os.path.abspath(path)}")
+        print(f"   {payload['totals']['alerts']} signals included. Upload the 'site' folder to")
+        print("   app.netlify.com/drop (free) — or open the file to preview it.")
+        return
+
+    if args.check_coin:
+        import re as _re
+        from alerts.coincheck import check_coin, format_report
+        text = format_report(check_coin(args.check_coin))
+        print("\n" + _re.sub(r"<[^>]+>", "", text).replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"))
         return
 
     if args.check_token:

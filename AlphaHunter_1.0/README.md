@@ -149,3 +149,16 @@ reads the bot's files and is reachable from this PC only. Refreshes every minute
 While the live watch runs, type in your bot chat: `/status`, `/scorecard`,
 `/signals`, `/wallets`, `/help`. Only your own chat (TELEGRAM_CHAT_ID) gets answers;
 commands are read-only.
+
+
+## 🔎 Coin checker, sell plan, daily summary, public page
+
+- **/check ADDRESS** in Telegram (or just paste an address), or `python main.py --check-coin ADDRESS`:
+  rug/honeypot check, insiders, top holders, copycat names, liquidity, age, earlier blocks,
+  Survivor fit → 🔴 HIGH RISK / 🟡 CAUTION / 🟢 no red flags found (never "safe").
+- **Sell plan** (`SELL_PLANS`): Survivor alerts say "sell at +30% or after 1h"; Telegram
+  pings when the target is hit, or at 1h if it wasn't.
+- **Daily summary** at `DAILY_SUMMARY_HOUR` (21:00 PC time): today's signals and progress to proven.
+- **Public results page**: `python main.py --export-site` → `site/index.html`, one file with
+  every result baked in. Upload the `site` folder to app.netlify.com/drop (free).
+  Optional button: set `PUBLIC_CONTACT_URL` (e.g. your Telegram channel).

@@ -350,6 +350,11 @@ def format_alert(coin, reason="NEW"):
             head.append(f'<a href="{e(coin["url"])}">DexScreener</a>')
         if coin.get("safety_note"):
             head.append(e(coin["safety_note"]))
+        from config import SELL_PLANS
+        plan = SELL_PLANS.get(coin.get("strategy"))
+        if plan:
+            head.append(f"\n🎯 Plan: sell at +{plan['take_profit']}% or after {plan['max_hours']}h "
+                        "— reminders will follow.")
         head.append("\n🧪 Paper-trading phase: not proven yet. Not financial advice.")
         return "\n".join(head)
 

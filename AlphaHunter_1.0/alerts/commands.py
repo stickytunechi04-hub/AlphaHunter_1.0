@@ -9,6 +9,7 @@ Type these in your bot's Telegram chat while the live watch runs:
     /scorecard  every strategy: status, best plan, progress to 30
     /signals    the 10 newest signals with results
     /wallets    smart-wallet test progress
+    /check X    safety report for any coin address (or just paste the address)
     /help       this list
 
 Only messages from TELEGRAM_CHAT_ID are answered; everyone else is ignored.
@@ -28,6 +29,7 @@ HELP = ("🤖 <b>AlphaHunter commands</b>\n"
         "/scorecard — results per strategy\n"
         "/signals — newest signals\n"
         "/wallets — smart-wallet test\n"
+        "/check ADDRESS — safety report for any coin (or just paste the address)\n"
         "/help — this list\n\n"
         "🧪 Paper trading — not financial advice.")
 
@@ -133,9 +135,10 @@ def reply_wallets(data):
 
 class CommandBot:
 
-    def __init__(self, token, chat_id, send, status_info, get_data=None, http_get=None):
+    def __init__(self, token, chat_id, send, status_info, get_data=None, http_get=None, check=None):
 
         from dashboard.data import build
+        from alerts.coincheck import check_coin, format_report
 
         self.token = token
         self.chat_id = str(chat_id)
@@ -144,6 +147,7 @@ class CommandBot:
         self.get_data = get_data or build
         self.http_get = http_get or requests.get
         self.offset = None
+        self.check = check or (lambda address: format_report(check_coin(address)))
 
     def _updates(self, timeout):
 
@@ -163,7 +167,16 @@ class CommandBot:
 
     def answer(self, text):
 
-        cmd = (text or "").strip().split()[0].split("@")[0].lower() if (text or "").strip() else ""
+        parts = (text or "").strip().split()
+        cmd = parts[0].split("@")[0].lower() if parts else ""
+
+        from alerts.coincheck import looks_like_address
+        if cmd == "/check" or (len(parts) == 1 and looks_like_address(parts[0])):
+            address = parts[1] if cmd == "/check" and len(parts) > 1 else parts[0] if cmd != "/check" else ""
+            if not looks_like_address(address):
+                return "Send <code>/check ADDRESS</code> — a Solana mint or a 0x… token address."
+            self.send("🔎 Checking… (takes a few seconds)")
+            return self.check(address)
 
         if cmd in ("/start", "/help"):
             return HELP

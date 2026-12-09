@@ -108,6 +108,7 @@
     input[type=search] { max-width: none; }
   }
 </style>
+<!--STATIC_DATA-->
 </head>
 <body>
 <div class="wrap">
@@ -137,7 +138,8 @@
   <div class="panel"><div class="tablewrap"><table id="alerts"></table></div></div>
   <div id="moreBox"></div>
 
-  <footer>Paper trading only — not financial advice. Crypto, especially memecoins, can lose 100% of value.</footer>
+  <footer>Every signal is shown, winners and losers, after estimated trading costs.<br>
+    Paper trading only — not financial advice. Crypto, especially memecoins, can lose 100% of value.</footer>
 </div>
 
 <script>
@@ -156,6 +158,17 @@ const when = t => new Date(t * 1000).toLocaleString([], { month: "short", day: "
 const money = v => v == null ? "—" : (v >= 0 ? "+$" : "−$") + Math.abs(v).toFixed(0);
 
 function renderLive(d) {
+  if (window.STATIC_DATA) {
+    $("live").innerHTML = `<span class="dot ok"></span><span>Results updated ${new Date(d.generated * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>`;
+    if (d.public && d.public.contact_url && !$("cta")) {
+      const a = document.createElement("a");
+      a.id = "cta"; a.className = "pill"; a.href = d.public.contact_url; a.target = "_blank"; a.rel = "noopener";
+      a.style.color = "var(--text)"; a.style.borderColor = "var(--blue)";
+      a.textContent = d.public.contact_text || "Get notified";
+      $("live").after(a);
+    }
+    return;
+  }
   const age = d.data_updated ? (Date.now() / 1000 - d.data_updated) / 60 : Infinity;
   const state = age < 10 ? "ok" : age < 60 ? "warn" : "bad";
   const text = age < 10 ? "Bot live" : age < 60 ? "Bot quiet" : "Bot offline?";
@@ -233,7 +246,7 @@ function renderProtection(d) {
 function renderWallets(d) {
   const w = d.wallets;
   if (!w) { $("wallets").innerHTML = `<h3>👛 Smart wallets</h3><div class="empty">Wallet tracking starts when the bot runs.</div>`; return; }
-  const short = a => a.slice(0, 5) + "…" + a.slice(-4);
+  const short = a => a.includes("…") ? a : a.slice(0, 5) + "…" + a.slice(-4);
   $("wallets").innerHTML = `<h3>👛 Smart wallets</h3><div class="muted" style="font-size:12.5px">Every wallet's buys are judged 1 hour later. Smart = 5+ buys, avg ≥ +10%, wins ≥ 50%.</div>
     <div class="stats"><div><div class="v">${w.judged.toLocaleString()}</div><div class="k">wallets judged</div></div>
       <div><div class="v">${w.ready}</div><div class="k">with 5+ buys</div></div>
@@ -278,6 +291,7 @@ function render() {
 }
 
 async function load() {
+  if (window.STATIC_DATA) { S.data = window.STATIC_DATA; render(); return; }
   try {
     const r = await fetch("/api/data", { cache: "no-store" });
     const d = await r.json();
@@ -290,7 +304,7 @@ async function load() {
 
 renderToolbar();
 load();
-setInterval(load, 60000);
+if (!window.STATIC_DATA) setInterval(load, 60000);
 </script>
 </body>
 </html>

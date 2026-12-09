@@ -31,6 +31,7 @@ from config import (
     FASTSELL_TAKE_PROFIT,
     FASTSELL_STOP_LOSS,
     FASTSELL_MAX_HOURS,
+    SELL_PLANS,
 )
 from core.analysis import normalize_pair
 
@@ -200,6 +201,14 @@ class OutcomeTracker:
                     stops[str(level)] = [now, round(gain, 1)]
                     changed = True
 
+        plan = SELL_PLANS.get(r.get("strategy"))
+        if (plan and not r.get("plan_done") and gain >= plan["take_profit"]
+                and now - r["time"] <= plan["max_hours"] * 3600):
+            r["plan_done"] = True
+            changed = True
+            if TRACK_FOLLOWUPS and self.notifier and self.wants_followups(r):
+                self.notifier.send(format_plan_target(r, plan, price, now))
+
         done = r.setdefault("milestones", [])
         reached = [m for m in self.milestones if gain >= m and m not in done]
 
@@ -324,8 +333,13 @@ class OutcomeTracker:
             r["checks"][str(checkpoint)] = result
             done.append((r, checkpoint, result))
 
+            plan = SELL_PLANS.get(r.get("strategy"))
+            sell_now = bool(plan and checkpoint == plan["max_hours"] and not r.get("plan_done"))
+            if sell_now:
+                r["plan_done"] = True
+
             if TRACK_FOLLOWUPS and self.notifier and self.wants_followups(r):
-                self.notifier.send(format_followup(r, checkpoint, result))
+                self.notifier.send(format_followup(r, checkpoint, result, plan if sell_now else None))
 
         self._save()
 
@@ -635,7 +649,23 @@ class OutcomeTracker:
 # Follow-up message
 ####################################
 
-def format_followup(record, checkpoint, result):
+def format_plan_target(record, plan, price, now):
+
+    e = html.escape
+    minutes = (now - record["time"]) / 60
+    gain = _pct(price, record["price"]) or 0
+
+    lines = [
+        f"🎯 <b>${e(record['symbol'])} hit +{plan['take_profit']}%</b> ({gain:+.0f}% now, {minutes:.0f} min after alert)",
+        f"<b>Sell plan: SELL now.</b> Taking profit at the target is what tested best so far.",
+    ]
+    if record.get("url"):
+        lines.append(f'<a href="{e(record["url"])}">DexScreener</a>')
+    lines.append("🧪 Paper-trading phase. Not financial advice.")
+    return "\n".join(lines)
+
+
+def format_followup(record, checkpoint, result, plan=None):
 
     e = html.escape
 
@@ -658,6 +688,10 @@ def format_followup(record, checkpoint, result):
         f"Alert price ${record['price']:.10g} → now ${result['price']:.10g}",
         f"Peak seen: {peak:+.0f}%",
     ]
+
+    if plan and not result.get("gone"):
+        lines.append(f"⏰ <b>Sell plan: SELL now</b> — +{plan['take_profit']}% wasn't reached within "
+                     f"{plan['max_hours']}h. In testing, holding longer lost money.")
 
     if record.get("url"):
         lines.append(f'<a href="{e(record["url"])}">DexScreener</a>')
