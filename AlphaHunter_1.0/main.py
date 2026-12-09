@@ -134,6 +134,11 @@ def watch(scanner, notifier, interval, mode):
     from alerts.daily import DailySummary
     daily = DailySummary(notifier.send)
 
+    from dashboard.publish import AutoPublisher
+    publisher = AutoPublisher()
+    if publisher.enabled:
+        summary += f"\nPublic page auto-update every {publisher.hours}h"
+
     print(f"\n👁  Live watch started\n{summary}")
     print("   Press Ctrl+C to stop.\n")
 
@@ -223,6 +228,16 @@ def watch(scanner, notifier, interval, mode):
                         print(f"[{stamp}] " + send_backup(notifier.send_document))
             except Exception as error:
                 print(f"[{stamp}] ⚠ Daily summary skipped: {error}")
+
+            try:
+                published = publisher.maybe_publish()
+                if published:
+                    ok, msg = published
+                    print(f"[{stamp}] {'🌐 Public page updated: ' if ok else '⚠ Public page not updated: '}{msg}")
+                    if ok:
+                        notifier.send(f"🌐 Public page updated · {msg}")
+            except Exception as error:
+                print(f"[{stamp}] ⚠ Public page update skipped: {error}")
 
             # result tracking (never let it break scanning)
             try:
@@ -361,6 +376,8 @@ def main():
     parser.add_argument("--no-browser", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--export-site", action="store_true",
                         help="write site/index.html: public results page to upload anywhere")
+    parser.add_argument("--publish-site", action="store_true",
+                        help="export the public page and upload it to Netlify now")
     parser.add_argument("--check-coin", metavar="ADDRESS",
                         help="safety report for any coin address (same as /check in Telegram)")
     parser.add_argument("--check-wallets", action="store_true",
@@ -387,6 +404,12 @@ def main():
         print(f"\n✅ Public page written: {os.path.abspath(path)}")
         print(f"   {payload['totals']['alerts']} signals included. Upload the 'site' folder to")
         print("   app.netlify.com/drop (free) — or open the file to preview it.")
+        return
+
+    if args.publish_site:
+        from dashboard.publish import publish
+        ok, msg = publish()
+        print(f"\n{'✅ Public page updated: ' if ok else '❌ '}{msg}")
         return
 
     if args.check_coin:

@@ -193,3 +193,8 @@ WALLET_MAX_PENDING = 6000          # memory cap for buys waiting to be judged
 # Telegram channel: PUBLIC_CONTACT_URL = "https://t.me/yourchannel"
 PUBLIC_CONTACT_URL = None
 PUBLIC_CONTACT_TEXT = "Get notified"
+
+# Auto-update the public page on Netlify (needs NETLIFY_AUTH_TOKEN + NETLIFY_SITE_ID in .env).
+# Free Netlify plan ≈ 20 updates/month, so every 48h (≈15/month). None = off.
+PUBLIC_UPDATE_HOURS = 48
+PUBLIC_STATE_FILE = "publish_state.json"
