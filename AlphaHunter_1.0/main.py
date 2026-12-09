@@ -331,6 +331,7 @@ def main():
     parser.add_argument("--dashboard", action="store_true",
                         help="open the dashboard in your browser (http://127.0.0.1:8050)")
     parser.add_argument("--port", type=int, default=8050, help=argparse.SUPPRESS)
+    parser.add_argument("--no-browser", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--check-wallets", action="store_true",
                         help="test the wallet-following data source on one live pool")
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -342,7 +343,7 @@ def main():
 
     if args.dashboard:
         from dashboard.server import run
-        run(port=args.port)
+        run(port=args.port, open_browser=not args.no_browser)
         return
 
     if args.check_wallets:
