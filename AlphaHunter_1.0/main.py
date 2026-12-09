@@ -126,7 +126,9 @@ def watch(scanner, notifier, interval, mode):
     from alerts.telegram import TelegramNotifier
     if isinstance(notifier, TelegramNotifier) and notifier.configured:
         from alerts.commands import CommandBot
-        CommandBot(notifier.token, notifier.chat_id, notifier.send, lambda: dict(info)).start()
+        from alerts.backup import send_backup
+        CommandBot(notifier.token, notifier.chat_id, notifier.send, lambda: dict(info),
+                   backup=lambda: send_backup(notifier.send_document)).start()
         summary += "\nType /help in Telegram for commands"
 
     from alerts.daily import DailySummary
@@ -216,6 +218,9 @@ def watch(scanner, notifier, interval, mode):
             try:
                 if daily.maybe_send():
                     print(f"[{stamp}] 🌙 Daily summary sent")
+                    if hasattr(notifier, "send_document"):
+                        from alerts.backup import send_backup
+                        print(f"[{stamp}] " + send_backup(notifier.send_document))
             except Exception as error:
                 print(f"[{stamp}] ⚠ Daily summary skipped: {error}")
 

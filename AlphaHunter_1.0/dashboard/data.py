@@ -8,7 +8,7 @@ import time
 
 from config import (
     TRACK_HISTORY_FILE, TRADE_COST_PCT, WALLET_FILE, WALLET_MIN_SCORED_BUYS,
-    FASTSELL_TAKE_PROFIT, FASTSELL_STOP_LOSS, STRATEGY_NOTIFY,
+    FASTSELL_TAKE_PROFIT, FASTSELL_STOP_LOSS, STRATEGY_NOTIFY, SELL_PLANS,
 )
 from alerts.tracker import OutcomeTracker, _pct
 
@@ -87,6 +87,41 @@ def verdict(plan_list):
     return "testing", None
 
 
+DEFAULT_PLAN = {"take_profit": 30, "max_hours": 1}
+
+
+def equity(tracker, records, plan=None, stake=100, cost=TRADE_COST_PCT):
+    """Running profit if you put $stake into every signal and followed the sell plan.
+
+    Signals with exact timing use the real plan (sell at +take_profit% or after
+    max_hours). Older signals without timing use their result at max_hours
+    (marked exact=False). Costs are taken off every trade."""
+
+    plan = plan or DEFAULT_PLAN
+    tp, hours = plan["take_profit"], plan["max_hours"]
+    news = sorted((r for r in records if r.get("reason") == "NEW"), key=lambda r: r["time"])
+
+    points, total, peak, drawdown = [], 0.0, 0.0, 0.0
+
+    for r in news:
+        got = tracker.fastsell([r], tp, None, hours)
+        exact = bool(got)
+        pct = got[0] if got else tracker._exit_result(r, hours)
+        if pct is None:
+            continue                                  # not finished yet
+        profit = stake * (pct - cost) / 100
+        total += profit
+        peak = max(peak, total)
+        drawdown = max(drawdown, peak - total)
+        points.append({"t": r["time"], "symbol": r["symbol"], "pct": _round(pct - cost),
+                       "profit": _round(profit, 2), "total": _round(total, 2), "exact": exact})
+
+    return {"plan": f"Sell at +{tp}% or after {hours}h", "stake": stake, "points": points,
+            "trades": len(points), "total": _round(total, 2), "max_drawdown": _round(drawdown, 2),
+            "estimated": sum(not p["exact"] for p in points),
+            "wins": sum(p["profit"] > 0 for p in points)}
+
+
 def alert_row(r):
 
     peak = _pct(r.get("peak_price") or 0, r["price"]) if r.get("price") else None
@@ -148,6 +183,7 @@ def build(history_file=TRACK_HISTORY_FILE, wallet_file=WALLET_FILE, now=None, li
             "status": status, "best": best, "proof_n": PROOF_N,
             "checkpoints": checkpoint_stats(group, tracker.checkpoints),
             "plans": plan_list,
+            "equity": equity(tracker, group, SELL_PLANS.get(key)),
             "hit_50": sum(p >= 50 for p in peaks), "hit_2x": sum(p >= 100 for p in peaks),
             "last_alert": max((r["time"] for r in group), default=None),
         })

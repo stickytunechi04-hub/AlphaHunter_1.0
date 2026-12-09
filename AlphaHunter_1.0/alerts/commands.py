@@ -9,6 +9,7 @@ Type these in your bot's Telegram chat while the live watch runs:
     /scorecard  every strategy: status, best plan, progress to 30
     /signals    the 10 newest signals with results
     /wallets    smart-wallet test progress
+    /backup     send a .zip of the bot's data files (no keys)
     /check X    safety report for any coin address (or just paste the address)
     /help       this list
 
@@ -29,6 +30,7 @@ HELP = ("🤖 <b>AlphaHunter commands</b>\n"
         "/scorecard — results per strategy\n"
         "/signals — newest signals\n"
         "/wallets — smart-wallet test\n"
+        "/backup — send a backup of the data files\n"
         "/check ADDRESS — safety report for any coin (or just paste the address)\n"
         "/help — this list\n\n"
         "🧪 Paper trading — not financial advice.")
@@ -135,7 +137,7 @@ def reply_wallets(data):
 
 class CommandBot:
 
-    def __init__(self, token, chat_id, send, status_info, get_data=None, http_get=None, check=None):
+    def __init__(self, token, chat_id, send, status_info, get_data=None, http_get=None, check=None, backup=None):
 
         from dashboard.data import build
         from alerts.coincheck import check_coin, format_report
@@ -147,6 +149,7 @@ class CommandBot:
         self.get_data = get_data or build
         self.http_get = http_get or requests.get
         self.offset = None
+        self.backup = backup                   # callable -> status text, or None
         self.check = check or (lambda address: format_report(check_coin(address)))
 
     def _updates(self, timeout):
@@ -180,6 +183,8 @@ class CommandBot:
 
         if cmd in ("/start", "/help"):
             return HELP
+        if cmd == "/backup":
+            return self.backup() if self.backup else "Backup needs Telegram file sending (live watch only)."
         if cmd not in ("/status", "/scorecard", "/signals", "/wallets"):
             return None
 

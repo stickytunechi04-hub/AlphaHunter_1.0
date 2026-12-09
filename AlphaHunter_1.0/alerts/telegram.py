@@ -20,6 +20,7 @@ except ImportError:
     pass
 
 API_URL = "https://api.telegram.org/bot{}/sendMessage"
+DOC_URL = "https://api.telegram.org/bot{}/sendDocument"
 
 
 class TelegramNotifier:
@@ -81,7 +82,34 @@ class TelegramNotifier:
         print("❌ Telegram unreachable after retries (slow connection or blocked)")
         return False
 
-        return True
+    def send_document(self, path, caption=""):
+        """Send a file (e.g. the backup zip) to your chat. Returns True on success."""
+
+        if not self.configured:
+            raise RuntimeError("Telegram not configured")
+
+        for attempt in range(1, self.ATTEMPTS + 1):
+            try:
+                with open(path, "rb") as f:
+                    response = requests.post(
+                        DOC_URL.format(self.token),
+                        data={"chat_id": self.chat_id, "caption": caption[:1000]},
+                        files={"document": (os.path.basename(path), f)},
+                        timeout=(10, 120),
+                    )
+            except requests.RequestException as error:
+                print(f"⚠ Telegram file attempt {attempt}/{self.ATTEMPTS} failed: "
+                      f"{error.__class__.__name__}")
+                if attempt < self.ATTEMPTS:
+                    time.sleep(2 * attempt)
+                continue
+
+            if response.status_code == 200:
+                return True
+            print(f"❌ Telegram file error {response.status_code}: {response.text[:200]}")
+            return False
+
+        return False
 
 
 class ConsoleNotifier:
@@ -94,4 +122,9 @@ class ConsoleNotifier:
         print("\n--- ALERT (dry run) ---")
         print(text)
         print("-----------------------")
+        return True
+
+    def send_document(self, path, caption=""):
+
+        print(f"\n--- FILE (dry run) --- {path}\n{caption}")
         return True

@@ -48,6 +48,28 @@ class TestDashboardData(unittest.TestCase):
         self.assertEqual(data.verdict(plans)[0], "testing")
 
 
+class TestEquity(unittest.TestCase):
+
+    def test_curve_follows_sell_plan(self):
+        from alerts.tracker import OutcomeTracker
+        tracker = OutcomeTracker(history_file=None)
+        hit = rec(t=0, checks={"1": {"pct": 5.0}}, levels={"30": 600})         # +30 hit -> sells at +30
+        miss = rec(t=10, checks={"1": {"pct": -20.0}}, levels={})                # held 1h -> -20
+        old = rec(t=20, checks={"1": {"pct": 10.0}})
+        del old["levels"]                                                        # older signal: estimated
+        pending = rec(t=30, checks={}, levels={})                                # not finished: skipped
+        e = data.equity(tracker, [old, miss, hit, pending], cost=3)
+        self.assertEqual([p["pct"] for p in e["points"]], [27.0, -23.0, 7.0])
+        self.assertEqual([p["total"] for p in e["points"]], [27.0, 4.0, 11.0])
+        self.assertEqual(e["max_drawdown"], 23.0)
+        self.assertEqual(e["estimated"], 1)
+        self.assertEqual(e["wins"], 2)
+
+    def test_build_includes_equity(self):
+        d = data.build(history_file=TestDashboardData().write([]), wallet_file=None)
+        self.assertEqual(d["strategies"][0]["equity"]["trades"], 0)
+
+
 class TestDashboardServer(unittest.TestCase):
 
     def test_serves_page_and_data(self):
