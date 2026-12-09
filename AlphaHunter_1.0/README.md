@@ -132,3 +132,13 @@ rug check, a silent **WALLETS** paper alert is recorded and scored in the scorec
 like every other strategy. Settings: `WALLET_*` in config.py.
 
     python main.py --check-wallets     # test the trade data source on one live pool
+
+
+## 📊 Dashboard
+
+    python main.py --dashboard     # or double-click start_dashboard.bat
+
+Opens http://127.0.0.1:8050 in your browser: each strategy's status (Testing /
+Promising / Proven / Losing), progress to 30 results, every sell plan, the rug
+check and copycat filter, smart wallets, and a searchable signal list. It only
+reads the bot's files and is reachable from this PC only. Refreshes every minute.

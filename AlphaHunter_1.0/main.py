@@ -11,6 +11,7 @@ Usage:
     python main.py --scorecard           # how did past alerts perform? (--send to Telegram)
     python main.py --scorecard --details # one line per alert
     python main.py --check-token solana <MINT> [--raw]   # run the rug check on one token
+    python main.py --dashboard           # dashboard in your browser
     python main.py --offline FILE.json   # scan saved pairs (no network)
     python main.py -v                    # also print first enriched coin
 """
@@ -327,6 +328,9 @@ def main():
                         help="run the rug check on one token, e.g. --check-token solana <mint>")
     parser.add_argument("--raw", action="store_true",
                         help="with --check-token: also print the raw API fields")
+    parser.add_argument("--dashboard", action="store_true",
+                        help="open the dashboard in your browser (http://127.0.0.1:8050)")
+    parser.add_argument("--port", type=int, default=8050, help=argparse.SUPPRESS)
     parser.add_argument("--check-wallets", action="store_true",
                         help="test the wallet-following data source on one live pool")
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -335,6 +339,11 @@ def main():
     print("=" * 50)
     print(f"🚀 {APP_NAME} v{VERSION}")
     print("=" * 50)
+
+    if args.dashboard:
+        from dashboard.server import run
+        run(port=args.port)
+        return
 
     if args.check_wallets:
         check_wallets()

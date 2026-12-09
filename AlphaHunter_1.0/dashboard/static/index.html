@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlphaHunter</title>
+<style>
+  :root {
+    --bg: #0b0e14; --panel: #121722; --panel2: #171d2a; --line: #232b3b;
+    --text: #e6eaf2; --muted: #8b95a8; --faint: #5d6679;
+    --green: #2fd27a; --red: #ff5d6c; --amber: #ffb547; --blue: #5aa9ff; --violet: #a98bff;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 20px 16px 48px; }
+
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; letter-spacing: .2px; }
+  .logo .mark { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--violet), var(--blue)); color: #0b0e14; font-weight: 800; }
+  .spacer { flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px;
+    background: var(--panel); border: 1px solid var(--line); color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+  .dot.ok { background: var(--green); box-shadow: 0 0 0 3px rgba(47,210,122,.15); }
+  .dot.warn { background: var(--amber); }
+  .dot.bad { background: var(--red); }
+
+  .banner { border-radius: var(--radius); padding: 14px 16px; margin-bottom: 18px; border: 1px solid var(--line);
+    background: var(--panel); display: flex; gap: 12px; align-items: flex-start; }
+  .banner b { color: var(--text); }
+  .banner .icon { font-size: 18px; line-height: 1.2; }
+  .banner.paper { border-color: rgba(255,181,71,.35); background: rgba(255,181,71,.06); }
+  .banner.proven { border-color: rgba(47,210,122,.4); background: rgba(47,210,122,.07); }
+  .banner p { margin: 2px 0 0; color: var(--muted); }
+
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 22px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .kpi .label { color: var(--muted); font-size: 12.5px; }
+  .kpi .value { font-size: 24px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .sub { color: var(--faint); font-size: 12px; margin-top: 2px; }
+
+  h2 { font-size: 15px; margin: 26px 0 12px; color: var(--text); letter-spacing: .2px; }
+  h2 small { color: var(--faint); font-weight: 400; margin-left: 6px; }
+
+  .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px;
+    cursor: pointer; transition: border-color .15s, transform .15s; text-align: left; color: inherit; font: inherit; }
+  .card:hover { border-color: #33405a; }
+  .card.active { border-color: var(--blue); }
+  .card .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .card .name { font-weight: 650; font-size: 15px; }
+  .card .about { color: var(--muted); font-size: 12.5px; margin: 6px 0 12px; min-height: 36px; }
+  .badge { font-size: 11.5px; font-weight: 650; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+  .badge.testing { background: rgba(90,169,255,.12); color: var(--blue); }
+  .badge.promising { background: rgba(255,181,71,.13); color: var(--amber); }
+  .badge.proven { background: rgba(47,210,122,.14); color: var(--green); }
+  .badge.losing { background: rgba(255,93,108,.13); color: var(--red); }
+  .big { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+  .faint { color: var(--faint); }
+  .row { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; margin-top: 6px; }
+  .bar { height: 6px; background: var(--panel2); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--violet), var(--blue)); }
+  .tag { font-size: 11px; color: var(--faint); border: 1px solid var(--line); padding: 1px 6px; border-radius: 6px; }
+
+  .pos { color: var(--green); } .neg { color: var(--red); } .zero { color: var(--muted); }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 0; }
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 9px 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  th { color: var(--faint); font-weight: 500; font-size: 12px; position: sticky; top: 0; background: var(--panel); }
+  td.l, th.l { text-align: left; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: rgba(255,255,255,.02); }
+  .coin { font-weight: 600; }
+  .chain { color: var(--faint); font-size: 12px; margin-left: 6px; }
+
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  .grid2 > *, .cards > *, .kpis > * { min-width: 0; }
+  .more { display: block; margin: 12px auto 0; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .box h3 { margin: 0 0 4px; font-size: 14px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+  .stats .v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stats .k { color: var(--muted); font-size: 12px; }
+
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .chip { background: var(--panel); border: 1px solid var(--line); color: var(--muted); padding: 6px 11px;
+    border-radius: 999px; cursor: pointer; font: inherit; font-size: 13px; }
+  .chip.on { color: var(--text); border-color: var(--blue); background: rgba(90,169,255,.1); }
+  input[type=search] { background: var(--panel); border: 1px solid var(--line); color: var(--text);
+    padding: 7px 12px; border-radius: 10px; font: inherit; min-width: 180px; flex: 1; max-width: 280px; }
+
+  footer { color: var(--faint); font-size: 12px; margin-top: 30px; text-align: center; }
+  .empty { padding: 22px; text-align: center; color: var(--faint); }
+  .err { color: var(--red); padding: 12px 16px; }
+
+  @media (max-width: 980px) { .cards, .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) {
+    .cards, .kpis, .grid2 { grid-template-columns: 1fr; }
+    .wrap { padding: 14px 16px 40px; }
+    input[type=search] { max-width: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo"><div class="mark">α</div>AlphaHunter</div>
+    <div class="spacer"></div>
+    <span class="pill" id="live"><span class="dot"></span><span>Loading…</span></span>
+  </header>
+
+  <div id="banner"></div>
+  <div class="kpis" id="kpis"></div>
+
+  <h2>Strategies <small>paper results after <span id="cost">3</span>% trading costs · click a card for details</small></h2>
+  <div class="cards" id="cards"></div>
+
+  <h2 id="planTitle">Sell plans</h2>
+  <div class="panel"><div class="tablewrap"><table id="plans"></table></div></div>
+
+  <div class="grid2" style="margin-top:12px">
+    <div class="box" id="protection"></div>
+    <div class="box" id="wallets"></div>
+  </div>
+
+  <h2>Signals <small>newest first</small></h2>
+  <div class="toolbar" id="toolbar"></div>
+  <div class="panel"><div class="tablewrap"><table id="alerts"></table></div></div>
+  <div id="moreBox"></div>
+
+  <footer>Paper trading only — not financial advice. Crypto, especially memecoins, can lose 100% of value.</footer>
+</div>
+
+<script>
+const S = { data: null, strategy: "survivor", filter: "all", q: "", show: 50 };
+const NAMES = { survivor: "Survivor", wallets: "Smart Wallets", survivor_loose: "Survivor Loose", launch: "Launch" };
+const STATUS = { testing: "Testing", promising: "Promising", proven: "Proven", losing: "Losing" };
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const cls = v => v == null || typeof v !== "number" ? "zero" : v > 0 ? "pos" : v < 0 ? "neg" : "zero";
+const pct = (v, d = 1) => v == null ? "—" : typeof v === "string" ? v : (v > 0 ? "+" : "") + v.toFixed(d) + "%";
+const cell = v => `<span class="${typeof v === "string" ? "neg" : cls(v)}">${v == null ? "—" : pct(v, 0)}</span>`;
+const ago = t => { if (!t) return "never"; const m = Math.round((Date.now() / 1000 - t) / 60);
+  return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
+const when = t => new Date(t * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const money = v => v == null ? "—" : (v >= 0 ? "+$" : "−$") + Math.abs(v).toFixed(0);
+
+function renderLive(d) {
+  const age = d.data_updated ? (Date.now() / 1000 - d.data_updated) / 60 : Infinity;
+  const state = age < 10 ? "ok" : age < 60 ? "warn" : "bad";
+  const text = age < 10 ? "Bot live" : age < 60 ? "Bot quiet" : "Bot offline?";
+  $("live").innerHTML = `<span class="dot ${state}"></span><span>${text} · data ${ago(d.data_updated)}</span>`;
+}
+
+function renderBanner(d) {
+  const proven = d.strategies.filter(s => s.status === "proven");
+  if (proven.length) {
+    $("banner").innerHTML = `<div class="banner proven"><div class="icon">✅</div><div><b>${esc(proven.map(s => s.name).join(", "))} passed the paper test</b>
+      <p>Profitable after costs over ${proven[0].proof_n}+ signals. Start small and compare real results with paper.</p></div></div>`;
+  } else {
+    $("banner").innerHTML = `<div class="banner paper"><div class="icon">🧪</div><div><b>Paper trading — no strategy is proven yet</b>
+      <p>A strategy is proven only after ${d.strategies[0]?.proof_n ?? 30}+ signals that are profitable after costs. Don't trade real money before that.</p></div></div>`;
+  }
+}
+
+function renderKpis(d) {
+  const t = d.totals;
+  const best = d.strategies.filter(s => s.best).sort((a, b) => b.best.avg - a.best.avg)[0];
+  const k = [
+    ["Signals tracked", t.alerts, "across all strategies"],
+    ["Coins blocked", t.blocked, `${t.rugs_avoided} of them later rugged`],
+    ["New-coin rug rate", t.launch_rug_rate_24h == null ? "—" : Math.round(t.launch_rug_rate_24h * 100) + "%", "launch coins dead within 24h"],
+    ["Best plan so far", best ? `<span class="${cls(best.best.avg)}">${pct(best.best.avg)}</span>` : "—",
+      best ? `${esc(best.name)} · n=${best.best.n}` : "per trade, after costs"],
+  ];
+  $("kpis").innerHTML = k.map(([l, v, s]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="sub">${s}</div></div>`).join("");
+}
+
+function renderCards(d) {
+  $("cost").textContent = d.cost_pct;
+  $("cards").innerHTML = d.strategies.map(s => {
+    const b = s.best, n = b ? b.n : 0, prog = Math.min(100, n / s.proof_n * 100);
+    const h1 = s.checkpoints.find(c => c.hours === 1) || {};
+    const h24 = s.checkpoints.find(c => c.hours === 24) || {};
+    return `<button class="card ${s.key === S.strategy ? "active" : ""}" data-k="${s.key}">
+      <div class="top"><span class="name">${esc(s.name)}</span><span class="badge ${s.status}">${STATUS[s.status]}</span></div>
+      <div class="about">${esc(s.about)}</div>
+      <div class="big ${b ? cls(b.avg) : "zero"}">${b ? pct(b.avg) : "—"}</div>
+      <div class="faint" style="font-size:12px">${b ? "best plan · " + esc(b.name) : "no results yet"}</div>
+      <div class="bar"><i style="width:${prog}%"></i></div>
+      <div class="row"><span class="muted">${n}/${s.proof_n} results to prove</span><span class="muted">${s.alerts} signals</span></div>
+      <div class="row"><span class="muted">1h avg <span class="${cls(h1.avg)}">${pct(h1.avg)}</span></span>
+        <span class="muted">24h avg <span class="${cls(h24.avg)}">${pct(h24.avg)}</span></span></div>
+      <div class="row"><span class="tag">${s.telegram ? "📲 Telegram" : "🔇 silent"}</span><span class="faint">last ${ago(s.last_alert)}</span></div>
+    </button>`;
+  }).join("");
+  document.querySelectorAll(".card").forEach(c => c.onclick = () => { S.strategy = c.dataset.k; render(); });
+}
+
+function renderPlans(d) {
+  const s = d.strategies.find(x => x.key === S.strategy);
+  $("planTitle").innerHTML = `Sell plans — ${esc(s.name)} <small>what each exit rule would have made per $100 signal</small>`;
+  const rows = s.plans.filter(p => p.n).sort((a, b) => b.avg - a.avg);
+  $("plans").innerHTML = `<thead><tr><th class="l">Plan</th><th>Results</th><th>Win rate</th><th>Avg per trade</th><th>Total ($100 each)</th><th class="l">Timing</th></tr></thead><tbody>` +
+    (rows.length ? rows.map(p => `<tr><td class="l">${esc(p.name)}</td><td>${p.n}${p.n >= s.proof_n ? "" : `<span class="faint">/${s.proof_n}</span>`}</td>
+      <td>${Math.round(p.win_rate * 100)}%</td><td class="${cls(p.avg)}">${pct(p.avg)}</td>
+      <td class="${cls(p.total_per_100)}">${money(p.total_per_100)}</td>
+      <td class="l faint">${p.exact ? "exact" : "partly estimated"}</td></tr>`).join("")
+      : `<tr><td colspan="6" class="empty">No results yet for this strategy.</td></tr>`) + "</tbody>";
+}
+
+function renderProtection(d) {
+  const launch = d.strategies.find(s => s.key === "launch");
+  const l24 = launch.checkpoints.find(c => c.hours === 24) || {};
+  $("protection").innerHTML = `<h3>🛡 Protection</h3><div class="muted" style="font-size:12.5px">Coins stopped before they could be signalled. If they do worse than signals, the filters work.</div>
+    <div class="tablewrap"><table style="margin-top:8px"><thead><tr><th class="l">Filter</th><th>Blocked</th><th>24h avg</th><th>Rugged</th></tr></thead><tbody>
+    ${d.filters.map(f => { const c = f.checkpoints.find(x => x.hours === 24) || {};
+      return `<tr><td class="l">${esc(f.name)}</td><td>${f.blocked}</td><td class="${cls(c.avg)}">${pct(c.avg)}</td><td>${c.n ? c.rugged + "/" + c.n : "—"}</td></tr>`; }).join("")}
+    <tr><td class="l faint">Signalled new coins (compare)</td><td class="faint">${launch.alerts}</td><td class="${cls(l24.avg)}">${pct(l24.avg)}</td><td class="faint">${l24.n ? l24.rugged + "/" + l24.n : "—"}</td></tr>
+    </tbody></table></div>`;
+}
+
+function renderWallets(d) {
+  const w = d.wallets;
+  if (!w) { $("wallets").innerHTML = `<h3>👛 Smart wallets</h3><div class="empty">Wallet tracking starts when the bot runs.</div>`; return; }
+  const short = a => a.slice(0, 5) + "…" + a.slice(-4);
+  $("wallets").innerHTML = `<h3>👛 Smart wallets</h3><div class="muted" style="font-size:12.5px">Every wallet's buys are judged 1 hour later. Smart = 5+ buys, avg ≥ +10%, wins ≥ 50%.</div>
+    <div class="stats"><div><div class="v">${w.judged.toLocaleString()}</div><div class="k">wallets judged</div></div>
+      <div><div class="v">${w.ready}</div><div class="k">with 5+ buys</div></div>
+      <div><div class="v ${w.smart ? "pos" : ""}">${w.smart}</div><div class="k">smart</div></div></div>
+    ${w.top.length ? `<div class="tablewrap"><table style="margin-top:10px"><thead><tr><th class="l">Wallet</th><th>Buys</th><th>Avg</th><th>Win</th></tr></thead><tbody>
+      ${w.top.slice(0, 5).map(x => `<tr><td class="l">${x.smart ? "⭐ " : ""}<span title="${esc(x.wallet)}">${esc(short(x.wallet))}</span></td><td>${x.n}</td>
+        <td class="${cls(x.avg)}">${pct(x.avg)}</td><td>${Math.round(x.win_rate * 100)}%</td></tr>`).join("")}</tbody></table></div>`
+      : `<div class="faint" style="margin-top:10px;font-size:12.5px">${w.pending.toLocaleString()} buys waiting to be judged…</div>`}`;
+}
+
+function renderToolbar() {
+  const chips = [["all", "All"], ["survivor", "Survivor"], ["wallets", "Smart Wallets"], ["survivor_loose", "Survivor Loose"], ["launch", "Launch"], ["blocked", "Blocked"]];
+  $("toolbar").innerHTML = chips.map(([k, l]) => `<button class="chip ${S.filter === k ? "on" : ""}" data-f="${k}">${l}</button>`).join("") +
+    `<input type="search" id="q" placeholder="Search coin or address" value="${esc(S.q)}">`;
+  document.querySelectorAll(".chip").forEach(c => c.onclick = () => { S.filter = c.dataset.f; S.show = 50; renderToolbar(); renderAlerts(S.data); });
+  $("q").oninput = e => { S.q = e.target.value; renderAlerts(S.data); };
+}
+
+function renderAlerts(d) {
+  const q = S.q.trim().toLowerCase();
+  const rows = d.alerts.filter(a => {
+    if (S.filter === "blocked" ? a.kind === "alert" : S.filter !== "all" && (a.kind !== "alert" || a.strategy !== S.filter)) return false;
+    return !q || a.symbol.toLowerCase().includes(q) || a.address.toLowerCase().includes(q);
+  });
+  const what = a => a.kind === "alert" ? esc(NAMES[a.strategy] || a.strategy)
+    : `<span class="neg">${a.kind === "blocked_safety" ? "Blocked · rug check" : "Blocked · copycat"}</span>`;
+  $("alerts").innerHTML = `<thead><tr><th class="l">Time</th><th class="l">Coin</th><th class="l">Strategy</th><th>Grade</th><th>1h</th><th>6h</th><th>24h</th><th>Peak</th></tr></thead><tbody>` +
+    (rows.length ? rows.slice(0, S.show).map(a => `<tr title="${esc(a.note)}"><td class="l faint">${when(a.time)}</td>
+      <td class="l"><a class="coin" href="${esc(a.url || "https://dexscreener.com/" + a.chain + "/" + a.address)}" target="_blank" rel="noopener">${esc(a.symbol)}</a><span class="chain">${esc(a.chain)}</span></td>
+      <td class="l">${what(a)}</td><td>${esc(a.grade)}</td>
+      <td>${cell(a.h1)}</td><td>${cell(a.h6)}</td><td>${cell(a.h24)}</td><td>${cell(a.peak)}</td></tr>`).join("")
+      : `<tr><td colspan="8" class="empty">Nothing here yet.</td></tr>`) + "</tbody>";
+  $("moreBox").innerHTML = rows.length > S.show
+    ? `<button class="chip more" id="more">Show more (${rows.length - S.show} older)</button>` : "";
+  if ($("more")) $("more").onclick = () => { S.show += 100; renderAlerts(S.data); };
+}
+
+function render() {
+  const d = S.data; if (!d) return;
+  renderLive(d); renderBanner(d); renderKpis(d); renderCards(d); renderPlans(d);
+  renderProtection(d); renderWallets(d); renderAlerts(d);
+}
+
+async function load() {
+  try {
+    const r = await fetch("/api/data", { cache: "no-store" });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    S.data = d; render();
+  } catch (e) {
+    $("live").innerHTML = `<span class="dot bad"></span><span>Dashboard can't read data: ${esc(e.message)}</span>`;
+  }
+}
+
+renderToolbar();
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>
