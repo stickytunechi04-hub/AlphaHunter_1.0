@@ -117,10 +117,20 @@ class AlertManager:
         if not self.state_file:
             return
 
+        # several strategies share one file: merge, never overwrite the others' coins
+        merged = {}
+        if os.path.exists(self.state_file):
+            try:
+                with open(self.state_file) as f:
+                    merged = json.load(f)
+            except (OSError, ValueError):
+                merged = {}
+        merged.update(self.state)
+
         tmp = self.state_file + ".tmp"
 
         with open(tmp, "w") as f:
-            json.dump(self.state, f, indent=1)
+            json.dump(merged, f, indent=1)
 
         os.replace(tmp, self.state_file)
 

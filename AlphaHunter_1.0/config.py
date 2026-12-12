@@ -158,6 +158,13 @@ TRACK_LOSS_LEVELS = [10, 20, 30]
 FASTSELL_TAKE_PROFIT = [20, 30, 50]
 FASTSELL_STOP_LOSS = [None, 20]        # None = no stop-loss
 FASTSELL_MAX_HOURS = 1                 # sell anyway after this long
+FASTSELL_WINDOWS = [1, 6]              # also test "sell at target within 6h, else at 6h"
+# Trailing stop: once up +activate%, sell when price drops trail% from its high.
+# Needs the price path, recorded for signals from Dec 2026 on.
+TRAILING_PLANS = [(20, 15), (30, 20), (50, 25)]   # (activate %, trail %)
+TRAILING_HOURS = 6                     # sell anyway after this long
+PATH_SAMPLE_MINUTES = 5                # price path: one point per 5 min (more on big moves)
+SAME_COIN_HOURS = 24                   # repeat NEW signals for one coin within this = one trade
 
 # Daily Telegram summary at this hour (PC local time, 0-23). None = off.
 DAILY_SUMMARY_HOUR = 21

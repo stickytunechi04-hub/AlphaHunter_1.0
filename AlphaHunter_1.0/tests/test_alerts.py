@@ -178,3 +178,20 @@ class TestRepeatAlerts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSharedStateFile(unittest.TestCase):
+
+    def test_strategies_do_not_erase_each_other(self):
+        import json, os, tempfile
+        from alerts.alert_manager import AlertManager
+        path = os.path.join(tempfile.mkdtemp(), "state.json")
+        a = AlertManager(None, state_file=path, strategy="survivor", notify=False)
+        b = AlertManager(None, state_file=path, strategy="launch", notify=False)
+        a.state["survivor|solana:X"] = {"count": 1}
+        a._save()
+        b.state["solana:Y"] = {"count": 1}
+        b._save()                                   # used to overwrite survivor's coin
+        with open(path) as f:
+            self.assertEqual(set(json.load(f)), {"survivor|solana:X", "solana:Y"})
+        self.assertIn("survivor|solana:X", AlertManager(None, state_file=path, strategy="survivor").state)

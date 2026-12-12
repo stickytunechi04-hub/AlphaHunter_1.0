@@ -244,13 +244,33 @@ class TestFastSell(unittest.TestCase):
         self.run_coin("OLD", [(60, 2.0)], end=2.0)
         del self.t.records[0]["levels"]
         self.assertEqual(self.t.fastsell(self.t.records, take_profit=30), [])
-        self.assertIn("0 of 1 alerts", self.t.fastsell_report("launch"))
+        self.assertIn("0 of 1 trades", self.t.fastsell_report("launch"))
 
     def test_report_lines(self):
         self.run_coin("TP", [(60, 1.35)], end=0.5)
         text = self.t.fastsell_report("launch")
-        self.assertIn("Sell at +30%, stop at -20%", text)
+        self.assertIn("Sell at +30%, stop -20%, else 1h", text)
+        self.assertIn("else 6h", text)
+        self.assertIn("Trailing: from +20%", text)
         self.assertIn("Needs 30+ results", text)
+
+    def test_trailing_stop(self):
+        self.run_coin("TR", [(60, 1.10), (600, 1.35), (900, 1.10)], end=0.9)
+        self.assertEqual(self.t.trailing(self.t.records, 20, 15, hours=1), [10.0])   # sold on the way down
+        self.assertEqual(self.t.trailing(self.t.records, 50, 25, hours=1), [-10.0])  # never armed: 1h result
+
+    def test_trailing_needs_path(self):
+        self.run_coin("OLD", [(60, 1.5)], end=1.0)
+        del self.t.records[0]["path"]
+        self.assertEqual(self.t.trailing(self.t.records, 20, 15, hours=1), [])
+
+    def test_repeat_signals_count_once(self):
+        rs = [dict(time=0, address="A", chain="c", strategy="survivor", reason="NEW"),
+              dict(time=2 * H, address="A", chain="c", strategy="survivor", reason="NEW"),     # repeat
+              dict(time=30 * H, address="A", chain="c", strategy="survivor", reason="NEW"),    # new trade
+              dict(time=1 * H, address="A", chain="c", strategy="survivor_loose", reason="NEW"),
+              dict(time=3 * H, address="A", chain="c", strategy="survivor", reason="STILL HOT")]
+        self.assertEqual([r["time"] for r in self.t.unique_trades(rs)], [0, 1 * H, 30 * H])
 
 
 class TestSellPlan(unittest.TestCase):

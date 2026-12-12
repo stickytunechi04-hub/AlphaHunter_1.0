@@ -31,6 +31,11 @@ from config import (
     FASTSELL_TAKE_PROFIT,
     FASTSELL_STOP_LOSS,
     FASTSELL_MAX_HOURS,
+    FASTSELL_WINDOWS,
+    TRAILING_PLANS,
+    TRAILING_HOURS,
+    PATH_SAMPLE_MINUTES,
+    SAME_COIN_HOURS,
     SELL_PLANS,
 )
 from core.analysis import normalize_pair
@@ -131,6 +136,7 @@ class OutcomeTracker:
             "timing": True,        # has exact milestone timing (for the exit simulator)
             "levels": {},          # gain level -> first time reached (fast-sell test)
             "stops": {},           # loss level -> [first time reached, actual % seen then]
+            "path": [],            # [minutes since alert, % gain] (trailing-stop test)
             # snapshot of what the coin looked like at alert time (for learning)
             "features": {k: coin.get(k) for k in FEATURES},
         })
@@ -189,6 +195,15 @@ class OutcomeTracker:
             changed = True
 
         gain = _pct(price, r["price"])
+
+        path = r.get("path")
+        minutes = (now - r["time"]) / 60
+        if path is not None and minutes <= TRACK_ACTIVE_HOURS * 60:
+            last_pt = path[-1] if path else None
+            if (last_pt is None or minutes - last_pt[0] >= PATH_SAMPLE_MINUTES
+                    or abs(gain - last_pt[1]) >= 5):
+                path.append([round(minutes, 1), round(gain, 1)])
+                changed = True
 
         if "levels" in r:          # fast-sell test (alerts recorded after this feature)
             for level in TRACK_GAIN_LEVELS:
@@ -440,10 +455,10 @@ class OutcomeTracker:
 
     def exit_report(self, stake=100, strategy=None, cost=TRADE_COST_PCT):
 
-        alerts = [r for r in self.records if self.is_alert(r) and r["reason"] == "NEW"
-                  and (strategy is None or r.get("strategy", "launch") == strategy)]
+        alerts = self.unique_trades([r for r in self.records if self.is_alert(r)
+                                     and (strategy is None or r.get("strategy", "launch") == strategy)])
 
-        lines = [f"💰 Exit simulator — ${stake} per NEW alert, after {cost:g}% fees+slippage per trade"]
+        lines = [f"💰 Exit simulator — ${stake} per NEW alert (repeats of one coin within {SAME_COIN_HOURS}h count once), after {cost:g}% fees+slippage per trade"]
 
         best = None
 
@@ -508,30 +523,90 @@ class OutcomeTracker:
 
         return out
 
+    @staticmethod
+    def unique_trades(records, hours=SAME_COIN_HOURS):
+        """NEW signals, minus repeats of the same coin (same strategy) within `hours`:
+        you can't buy a coin you are already holding."""
+
+        out, last = [], {}
+
+        for r in sorted(records, key=lambda r: r["time"]):
+            if r.get("reason", "NEW") != "NEW":
+                continue
+            key = (r.get("strategy", "launch"), r.get("chain", ""), r["address"])
+            if key in last and r["time"] - last[key] < hours * 3600:
+                continue
+            last[key] = r["time"]
+            out.append(r)
+
+        return out
+
+    def trailing(self, records, activate, trail, hours=TRAILING_HOURS):
+        """% results of: once up +activate%, sell when the price falls trail% below
+        its high; otherwise sell at `hours`. Only signals with a recorded price path."""
+
+        out = []
+
+        for r in records:
+
+            path = r.get("path")
+            if not path:
+                continue
+            end = self._exit_result(r, hours)
+            if end is None:
+                continue
+
+            peak, armed, sold = 0.0, False, None
+            for minutes, gain in path:
+                if minutes > hours * 60:
+                    break
+                peak = max(peak, gain)
+                armed = armed or peak >= activate
+                stop_at = ((1 + peak / 100) * (1 - trail / 100) - 1) * 100
+                if armed and gain <= stop_at:
+                    sold = gain                    # price actually seen (worse on fast dumps)
+                    break
+
+            out.append(sold if sold is not None else end)
+
+        return out
+
+    def sell_plans(self, group):
+        """[(name, [raw % returns], exact)] for every fast-sell / trailing plan."""
+
+        plans = []
+        for hours in FASTSELL_WINDOWS:
+            for tp in FASTSELL_TAKE_PROFIT:
+                for sl in FASTSELL_STOP_LOSS:
+                    name = f"Sell at +{tp}%" + (f", stop -{sl}%" if sl else "") + f", else {hours}h"
+                    plans.append((name, self.fastsell(group, tp, sl, hours)))
+        for activate, trail in TRAILING_PLANS:
+            plans.append((f"Trailing: from +{activate}%, sell {trail}% off high, else {TRAILING_HOURS}h",
+                          self.trailing(group, activate, trail)))
+        return plans
+
     def fastsell_report(self, strategy, stake=100, cost=TRADE_COST_PCT):
 
-        group = [r for r in self.records if self.is_alert(r) and r["reason"] == "NEW"
-                 and r.get("strategy", "launch") == strategy]
+        group = self.unique_trades([r for r in self.records if self.is_alert(r)
+                                    and r.get("strategy", "launch") == strategy])
         exact = [r for r in group if "levels" in r]
 
-        lines = [f"⚡ Fast-sell test — exact timing only ({len(exact)} of {len(group)} alerts), "
-                 f"after {cost:g}% costs, sell after {FASTSELL_MAX_HOURS}h if nothing hit"]
+        lines = [f"⚡ Sell-plan test — exact timing only ({len(exact)} of {len(group)} trades), "
+                 f"after {cost:g}% costs"]
 
         best = None
 
-        for tp in FASTSELL_TAKE_PROFIT:
-            for sl in FASTSELL_STOP_LOSS:
-                name = f"Sell at +{tp}%" + (f", stop at -{sl}%" if sl else ", no stop")
-                returns = [x - cost for x in self.fastsell(group, tp, sl)]
-                if not returns:
-                    lines.append(f"   {name:<34} not enough results yet")
-                    continue
-                avg = sum(returns) / len(returns)
-                wins = sum(x > 0 for x in returns)
-                lines.append(f"   {name:<34} n={len(returns):<3} win {wins / len(returns):>4.0%}  "
-                             f"avg {avg:>+6.1f}%  total {sum(returns) / 100 * stake:>+8.0f}$")
-                if len(returns) >= 30 and (best is None or avg > best[1]):
-                    best = (name, avg, len(returns))
+        for name, raw in self.sell_plans(group):
+            returns = [x - cost for x in raw]
+            if not returns:
+                lines.append(f"   {name:<48} not enough results yet")
+                continue
+            avg = sum(returns) / len(returns)
+            wins = sum(x > 0 for x in returns)
+            lines.append(f"   {name:<48} n={len(returns):<3} win {wins / len(returns):>4.0%}  "
+                         f"avg {avg:>+6.1f}%  total {sum(returns) / 100 * stake:>+8.0f}$")
+            if len(returns) >= 30 and (best is None or avg > best[1]):
+                best = (name, avg, len(returns))
 
         if best:
             verdict = "✅ PROFITABLE so far" if best[1] > 0 else "❌ still losing"

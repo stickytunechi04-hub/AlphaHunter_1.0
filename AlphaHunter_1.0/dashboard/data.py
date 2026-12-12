@@ -45,16 +45,14 @@ def checkpoint_stats(records, hours):
 def plans(tracker, records, cost=TRADE_COST_PCT):
     """Every simulated sell plan for these alerts: [{name, n, avg, win_rate, total, exact}]"""
 
-    news = [r for r in records if r.get("reason") == "NEW"]
+    news = tracker.unique_trades(records)
     out = []
 
     for name, returns, approx in tracker.simulate_exits(news):
         out.append(_plan(name, [x - cost for x in returns], exact=approx == 0))
 
-    for tp in FASTSELL_TAKE_PROFIT:
-        for sl in FASTSELL_STOP_LOSS:
-            name = f"Sell at +{tp}%" + (f", stop -{sl}%" if sl else "") + ", else 1h"
-            out.append(_plan(name, [x - cost for x in tracker.fastsell(news, tp, sl)], exact=True))
+    for name, returns in tracker.sell_plans(news):
+        out.append(_plan(name, [x - cost for x in returns], exact=True))
 
     return out
 
@@ -99,7 +97,7 @@ def equity(tracker, records, plan=None, stake=100, cost=TRADE_COST_PCT):
 
     plan = plan or DEFAULT_PLAN
     tp, hours = plan["take_profit"], plan["max_hours"]
-    news = sorted((r for r in records if r.get("reason") == "NEW"), key=lambda r: r["time"])
+    news = tracker.unique_trades(records)
 
     points, total, peak, drawdown = [], 0.0, 0.0, 0.0
 
