@@ -292,18 +292,20 @@ class TestSellPlan(unittest.TestCase):
         self.t.update_peaks([coin(price=1.40, addr="S1")], now=700)
         sells = [m for m in self.n.messages if "Sell plan: SELL now" in m]
         self.assertEqual(len(sells), 1)
-        self.assertIn("hit +30%", sells[0])
+        self.assertIn("hit +20%", sells[0])
         self.prices[("solana", "S1")] = 1.2
         self.t.check_due(now=3600)
         self.assertNotIn("SELL now", self.n.messages[-1])          # already told at the target
 
-    def test_one_hour_reminder_when_target_missed(self):
+    def test_six_hour_reminder_when_target_missed(self):
         self.survivor()
         self.prices[("solana", "S1")] = 1.08
         self.t.check_due(now=3600)
+        self.assertNotIn("SELL now", self.n.messages[-1])          # plan is "+20% or 6h": hold
+        self.t.check_due(now=6 * 3600)
         self.assertIn("Sell plan: SELL now", self.n.messages[-1])
         self.prices[("solana", "S1")] = 1.5
-        self.t.check_due(now=6 * 3600)
+        self.t.check_due(now=24 * 3600)
         self.assertNotIn("SELL now", self.n.messages[-1])          # only once
 
     def test_launch_gets_no_plan(self):

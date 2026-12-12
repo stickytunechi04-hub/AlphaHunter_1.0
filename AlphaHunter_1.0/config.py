@@ -172,9 +172,10 @@ DAILY_STATE_FILE = "daily_state.json"
 
 # Sell plan shown in Telegram alerts + reminders (only for strategies that notify).
 # Based on the best fast-sell result so far for survivor; re-check as data grows.
+# Dec 2026 (n=13): "+20% or 6h" +11.0%/trade beat "+30% or 1h" -3.1%. Survivor coins move slowly.
 SELL_PLANS = {
-    "survivor": {"take_profit": 30, "max_hours": 1},
-    "wallets": {"take_profit": 30, "max_hours": 1},
+    "survivor": {"take_profit": 20, "max_hours": 6},
+    "wallets": {"take_profit": 20, "max_hours": 6},
 }
 
 # ==========================================
