@@ -122,6 +122,7 @@ class WalletBook:
         self.recent = []                           # (time, wallet, chain, token) for signals
         self.activity = {}                         # wallet -> {token: last buy time}
         self.signalled = set(data.get("signalled", []))
+        self.signalled_one = set(data.get("signalled_one", []))   # 1-wallet test
 
     def _load(self):
 
@@ -141,7 +142,8 @@ class WalletBook:
             return
 
         data = {"pending": self.pending, "stats": self.stats, "bots": sorted(self.bots),
-                "firsts": sorted(self.firsts)[-50000:], "signalled": sorted(self.signalled)}
+                "firsts": sorted(self.firsts)[-50000:], "signalled": sorted(self.signalled),
+                "signalled_one": sorted(self.signalled_one)[-50000:]}
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f)
@@ -238,8 +240,10 @@ class WalletBook:
 
     # -- 5: signals -------------------------------------------------------
 
-    def signals(self):
+    def signals(self, min_wallets=WALLET_SIGNAL_MIN_WALLETS, seen=None):
         """[(chain, token, [smart wallets])] not signalled before."""
+
+        seen = self.signalled if seen is None else seen
 
         groups = {}
         for _, wallet, chain, token in self.recent:
@@ -249,8 +253,8 @@ class WalletBook:
         out = []
         for (chain, token), wallets in groups.items():
             key = f"{chain}:{token}"
-            if len(wallets) >= WALLET_SIGNAL_MIN_WALLETS and key not in self.signalled:
-                self.signalled.add(key)
+            if len(wallets) >= min_wallets and key not in seen:
+                seen.add(key)
                 out.append((chain, token, sorted(wallets)))
 
         return out
@@ -290,6 +294,7 @@ class WalletWatcher:
         from alerts.tracker import dexscreener_prices
 
         self.book = book or WalletBook()
+        self.single = []                # 1-smart-wallet signals from the last cycle
         self.fetch = fetch
         self.price_lookup = price_lookup or dexscreener_prices
         self.pools_per_cycle = pools_per_cycle or WALLET_POOLS_PER_CYCLE
@@ -351,6 +356,13 @@ class WalletWatcher:
             coin = self.coins.get((chain, token))
             if coin:
                 out.append((coin, wallets))
+
+        # silent test: does copying just ONE smart wallet already make money?
+        self.single = []
+        for chain, token, wallets in self.book.signals(1, self.book.signalled_one):
+            coin = self.coins.get((chain, token))
+            if coin:
+                self.single.append((coin, wallets))
 
         self.book.save()
 

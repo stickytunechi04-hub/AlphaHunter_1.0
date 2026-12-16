@@ -89,6 +89,8 @@ class TestBook(unittest.TestCase):
         b.add_trades("solana", TOKEN, "P", [dict(wallet="A", kind="buy", price=1.0, usd=500,
                                                  time=new, tx="a")], now=new)
         self.assertEqual(b.signals(), [])                     # one smart wallet is not enough
+        self.assertEqual(b.signals(1, b.signalled_one), [("solana", TOKEN, ["A"])])   # 1-wallet test
+        self.assertEqual(b.signals(1, b.signalled_one), [])   # once
         b.add_trades("solana", TOKEN, "P", [dict(wallet="B", kind="buy", price=1.0, usd=500,
                                                  time=new + 60, tx="b")], now=new + 60)
         self.assertEqual(b.signals(), [("solana", TOKEN, ["A", "B"])])

@@ -17,6 +17,7 @@ PROOF_N = 30     # results needed before a strategy can be called proven
 STRATEGIES = [
     ("survivor", "Survivor", "Older coins (3+ days) that are moving up with real buying"),
     ("wallets", "Smart Wallets", "Coins bought by 2+ wallets with a proven record"),
+    ("wallets_one", "One Smart Wallet", "Coins bought by just 1 proven wallet (test)"),
     ("survivor_loose", "Survivor Loose", "Relaxed survivor rules (research)"),
     ("launch", "Launch", "Brand-new coins (research — proven losing)"),
 ]

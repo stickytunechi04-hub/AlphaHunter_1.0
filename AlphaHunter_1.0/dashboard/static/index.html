@@ -47,7 +47,7 @@
   h2 { font-size: 15px; margin: 26px 0 12px; color: var(--text); letter-spacing: .2px; }
   h2 small { color: var(--faint); font-weight: 400; margin-left: 6px; }
 
-  .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px;
     cursor: pointer; transition: border-color .15s, transform .15s; text-align: left; color: inherit; font: inherit; }
   .card:hover { border-color: #33405a; }
@@ -118,7 +118,7 @@
   .empty { padding: 22px; text-align: center; color: var(--faint); }
   .err { color: var(--red); padding: 12px 16px; }
 
-  @media (max-width: 980px) { .cards, .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 980px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 640px) {
     .eqstats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .cards, .kpis, .grid2 { grid-template-columns: 1fr; }
@@ -165,7 +165,7 @@
 
 <script>
 const S = { eqTable: false, data: null, strategy: "survivor", filter: "all", q: "", show: 50 };
-const NAMES = { survivor: "Survivor", wallets: "Smart Wallets", survivor_loose: "Survivor Loose", launch: "Launch" };
+const NAMES = { survivor: "Survivor", wallets: "Smart Wallets", wallets_one: "One Smart Wallet", survivor_loose: "Survivor Loose", launch: "Launch" };
 const STATUS = { testing: "Testing", promising: "Promising", proven: "Proven", losing: "Losing" };
 
 const $ = id => document.getElementById(id);
@@ -361,7 +361,7 @@ function renderWallets(d) {
 }
 
 function renderToolbar() {
-  const chips = [["all", "All"], ["survivor", "Survivor"], ["wallets", "Smart Wallets"], ["survivor_loose", "Survivor Loose"], ["launch", "Launch"], ["blocked", "Blocked"]];
+  const chips = [["all", "All"], ["survivor", "Survivor"], ["wallets", "Smart Wallets"], ["wallets_one", "One Wallet"], ["survivor_loose", "Survivor Loose"], ["launch", "Launch"], ["blocked", "Blocked"]];
   $("toolbar").innerHTML = chips.map(([k, l]) => `<button class="chip ${S.filter === k ? "on" : ""}" data-f="${k}">${l}</button>`).join("") +
     `<input type="search" id="q" placeholder="Search coin or address" value="${esc(S.q)}">`;
   document.querySelectorAll(".chip").forEach(c => c.onclick = () => { S.filter = c.dataset.f; S.show = 50; renderToolbar(); renderAlerts(S.data); });

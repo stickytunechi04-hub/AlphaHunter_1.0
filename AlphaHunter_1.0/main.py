@@ -245,6 +245,12 @@ def watch(scanner, notifier, interval, mode):
                                        note=f"{len(wallets)} smart wallets")
                         print(f"[{stamp}] 👛 WALLETS paper alert: {coin['symbol']} "
                               f"({len(wallets)} smart wallets bought)")
+                    for coin, wallets in wallet_watch.single:
+                        if not safety(coin).safe:
+                            continue
+                        tracker.record(dict(coin, strategy="wallets_one", notified=False,
+                                            alert_reason="NEW"), note="1 smart wallet")
+                        print(f"[{stamp}] 👛1 one-wallet paper alert: {coin['symbol']}")
                     if scan_no % 20 == 0:
                         print(f"[{stamp}] " + wallet_watch.book.summary()
                               + (f"\n   ⚠ {wallet_watch.errors} trade downloads failed so far"
