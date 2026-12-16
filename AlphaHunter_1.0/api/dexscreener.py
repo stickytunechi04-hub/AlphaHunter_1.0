@@ -8,6 +8,10 @@ import requests
 
 from config import REQUEST_TIMEOUT, DISCOVERY_URLS
 
+# one reused connection pool: much faster than a new TLS handshake per call (VPN/WARP)
+session = requests.Session()
+session.mount("https://", requests.adapters.HTTPAdapter(pool_connections=4, pool_maxsize=8))
+
 MARKET_URL = "https://api.dexscreener.com/latest/dex/tokens/{}"
 
 
@@ -25,7 +29,7 @@ def latest_profiles():
     for url in DISCOVERY_URLS:
 
         try:
-            response = requests.get(url, timeout=REQUEST_TIMEOUT)
+            response = session.get(url, timeout=REQUEST_TIMEOUT)
             response.raise_for_status()
             data = response.json()
 
@@ -55,7 +59,7 @@ def market_data(token_addresses):
 
     url = MARKET_URL.format(token_addresses)
 
-    response = requests.get(url, timeout=REQUEST_TIMEOUT)
+    response = session.get(url, timeout=REQUEST_TIMEOUT)
 
     response.raise_for_status()
 

@@ -73,6 +73,17 @@ def reply_status(info, data, now=None):
         f"Up {int(up // 3600)}h {int(up % 3600 // 60)}m · scan #{info.get('scan_no', 0)} · "
         f"last scan {_ago(info.get('last_scan'), now)}",
     ]
+    stats = info.get("stats")
+    summ = stats.summary(now) if stats else None
+    if summ:
+        speed = (f"Scans last hour: {summ['per_hour']} (normal ≈{summ['normal']}) · "
+                 f"avg scan {summ['avg']:.0f}s")
+        if summ["per_hour"] < summ["normal"] * 0.5:
+            speed += f"\n⚠ Slow — most time in: {summ['slowest']} ({summ['slowest_avg']:.0f}s per scan)"
+        lines.append(speed)
+    if info.get("paused_total"):
+        lost = int(info["paused_total"] // 60)
+        lines.append(f"😴 Paused (PC asleep/frozen) since start: {lost // 60}h {lost % 60}m")
     if info.get("failures"):
         lines.append(f"⚠ {info['failures']} failed scans in a row (internet / WARP?)")
     lines.append("Signals last 24h: " + (", ".join(f"{k} {v}" for k, v in sorted(by.items())) or "none"))

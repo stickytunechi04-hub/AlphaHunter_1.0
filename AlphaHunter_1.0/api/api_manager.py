@@ -8,6 +8,8 @@ from api.dexscreener import latest_profiles, market_data
 from api.geckoterminal import trending_addresses
 from config import MAX_PAIRS
 
+MARKET_WORKERS = 4
+
 
 def fetch_pairs():
 
@@ -47,17 +49,20 @@ def fetch_pairs():
     ########################################
 
     all_pairs = []
+    batches = [addresses[i:i + MAX_PAIRS] for i in range(0, len(addresses), MAX_PAIRS)]
 
-    for i in range(0, len(addresses), MAX_PAIRS):
-
-        batch = addresses[i:i + MAX_PAIRS]
-
+    def fetch(batch):
         try:
-            all_pairs.extend(market_data(batch))
-
+            return market_data(batch)
         except Exception as error:
-            print(f"⚠ Batch {i // MAX_PAIRS + 1} failed: {error}")
-            continue
+            print(f"⚠ Market batch failed: {error}")
+            return []
+
+    # a few lookups at once (DexScreener allows ~300/min): a scan is several times faster
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=MARKET_WORKERS) as pool:
+        for pairs in pool.map(fetch, batches):          # keeps the original order
+            all_pairs.extend(pairs)
 
     print(f"Downloaded {len(all_pairs)} market pairs")
 

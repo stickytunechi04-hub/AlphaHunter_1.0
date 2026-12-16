@@ -139,6 +139,24 @@ def watch(scanner, notifier, interval, mode):
     if publisher.enabled:
         summary += f"\nPublic page auto-update every {publisher.hours}h"
 
+    from core.uptime import keep_awake, PauseWatch, ScanStats, fmt_duration, format_parts
+    if keep_awake():
+        summary += "\nPC kept awake while the bot runs"
+    stats = ScanStats(interval)
+    info["stats"] = stats
+
+    def on_pause(lost, resumed):
+        info["paused_total"] = info.get("paused_total", 0) + lost
+        text = (f"⚠ AlphaHunter was paused for {fmt_duration(lost)} "
+                f"(PC asleep, frozen or shut off) — running again now.")
+        print(f"[{datetime.now():%H:%M:%S}] {text}")
+        try:
+            notifier.send(text)
+        except Exception:
+            pass
+
+    PauseWatch(on_pause).start()
+
     print(f"\n👁  Live watch started\n{summary}")
     print("   Press Ctrl+C to stop.\n")
 
@@ -156,8 +174,18 @@ def watch(scanner, notifier, interval, mode):
 
         print(f"\n[{stamp}] Scan #{scan_no}")
 
+        parts = {}
+        mark = time.time()
+
+        def lap(name):
+            nonlocal mark
+            now_t = time.time()
+            parts[name] = parts.get(name, 0) + now_t - mark
+            mark = now_t
+
         try:
             coins = scanner.download(show_report=False)
+            lap("download")
 
             if failures:
                 print(f"[{stamp}] ✅ Connection back after {failures} failed scan(s)")
@@ -190,6 +218,8 @@ def watch(scanner, notifier, interval, mode):
                         verdict = f"🛑 BLOCKED — {'; '.join(result.reasons[:3])}"
                     print(f"[{stamp}] 🛡 Rug check {coin['symbol']} ({coin['chain']}): {verdict}")
 
+            lap("strategies + rug checks")
+
             # every N scans: why did coins fail the survivor rules?
             for name, stats in rejections.items():
                 stats.add(coins, rules=SURVIVOR_RULES[name])
@@ -197,6 +227,8 @@ def watch(scanner, notifier, interval, mode):
                     label = "🏛 SURVIVOR" if name == "survivor" else "🏛~ SURVIVOR-LOOSE"
                     print(f"[{stamp}] " + stats.summary(label))
                     stats.reset()
+
+            lap("strategies + rug checks")
 
             # wallet-following test (silent paper alerts; never breaks scanning)
             if wallet_watch is not None:
@@ -220,6 +252,8 @@ def watch(scanner, notifier, interval, mode):
                 except Exception as error:
                     print(f"[{stamp}] ⚠ Wallet test skipped: {error}")
 
+            lap("wallet test")
+
             try:
                 if daily.maybe_send():
                     print(f"[{stamp}] 🌙 Daily summary sent")
@@ -239,6 +273,8 @@ def watch(scanner, notifier, interval, mode):
             except Exception as error:
                 print(f"[{stamp}] ⚠ Public page update skipped: {error}")
 
+            lap("summary / backup / page")
+
             # result tracking (never let it break scanning)
             try:
                 for manager, sent in results:
@@ -254,6 +290,11 @@ def watch(scanner, notifier, interval, mode):
                     print(f"[{stamp}] 📊 {r['symbol']} {h}h result: {res['pct']:+.1f}%")
             except Exception as error:
                 print(f"[{stamp}] ⚠ Result tracking skipped: {error}")
+            lap("result tracking")
+
+            stats.add(started, parts)
+            if stats.is_slow(parts):
+                print(f"[{stamp}] ⏱ Slow scan: {sum(parts.values()):.0f}s — {format_parts(parts)}")
 
         except KeyboardInterrupt:
             raise
