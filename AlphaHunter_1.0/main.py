@@ -221,12 +221,12 @@ def watch(scanner, notifier, interval, mode):
             lap("strategies + rug checks")
 
             # every N scans: why did coins fail the survivor rules?
-            for name, stats in rejections.items():
-                stats.add(coins, rules=SURVIVOR_RULES[name])
-                if SURVIVOR_REJECT_SUMMARY_SCANS and stats.scans >= SURVIVOR_REJECT_SUMMARY_SCANS:
+            for name, rej in rejections.items():
+                rej.add(coins, rules=SURVIVOR_RULES[name])
+                if SURVIVOR_REJECT_SUMMARY_SCANS and rej.scans >= SURVIVOR_REJECT_SUMMARY_SCANS:
                     label = "🏛 SURVIVOR" if name == "survivor" else "🏛~ SURVIVOR-LOOSE"
-                    print(f"[{stamp}] " + stats.summary(label))
-                    stats.reset()
+                    print(f"[{stamp}] " + rej.summary(label))
+                    rej.reset()
 
             lap("strategies + rug checks")
 
