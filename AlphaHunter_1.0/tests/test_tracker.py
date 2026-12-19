@@ -313,3 +313,22 @@ class TestSellPlan(unittest.TestCase):
         self.prices[("solana", "L1")] = 1.08
         self.t.check_due(now=3600)
         self.assertNotIn("Sell plan", self.n.messages[-1])
+
+
+class TestCleanWalletTests(unittest.TestCase):
+
+    def test_drops_stablecoins_and_repeats_only_for_one_wallet_test(self):
+        from alerts.tracker import _clean_wallet_tests
+        recs = [
+            dict(strategy="wallets_one", symbol="WETH", chain="ethereum", address="A", time=0),
+            dict(strategy="wallets_one", symbol="EARTH", chain="solana", address="E", time=0),
+            dict(strategy="wallets_one", symbol="EARTH", chain="solana", address="E", time=60),
+            dict(strategy="wallets_one", symbol="EARTH", chain="solana", address="E", time=90000),
+            dict(strategy="survivor", symbol="WETH", chain="ethereum", address="A", time=0),
+            dict(strategy="survivor", symbol="X", chain="solana", address="X", time=0),
+            dict(strategy="survivor", symbol="X", chain="solana", address="X", time=60),
+        ]
+        kept = _clean_wallet_tests(recs)
+        self.assertEqual([(r["strategy"], r["symbol"], r["time"]) for r in kept], [
+            ("wallets_one", "EARTH", 0), ("wallets_one", "EARTH", 90000),
+            ("survivor", "WETH", 0), ("survivor", "X", 0), ("survivor", "X", 60)])

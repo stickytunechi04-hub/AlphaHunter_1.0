@@ -196,6 +196,10 @@ WALLET_BOT_TOKENS_PER_HOUR = 15    # buys more distinct tokens than this per hou
 WALLET_SIGNAL_MIN_WALLETS = 2      # smart wallets buying the same coin ...
 WALLET_SIGNAL_WINDOW_MIN = 30      # ... within this many minutes -> paper alert
 WALLET_MAX_PENDING = 6000          # memory cap for buys waiting to be judged
+# wrapped coins and stablecoins are not memecoin trades: never signal or sample them
+WALLET_IGNORE_SYMBOLS = {"WETH", "ETH", "WBNB", "BNB", "SOL", "WSOL", "WBTC", "CBBTC", "BTCB",
+                         "USDC", "USDT", "USDS", "DAI", "USDE", "FDUSD", "PYUSD", "USD1", "USDB",
+                         "USDC.E", "USDBC", "WAVAX", "WMATIC", "WPOL"}
 
 # Public results page (python main.py --export-site). Optional button, e.g. your
 # Telegram channel: PUBLIC_CONTACT_URL = "https://t.me/yourchannel"

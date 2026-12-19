@@ -26,7 +26,13 @@ from config import (
     WALLET_FILE, WALLET_MIN_BUY_USD, WALLET_EVAL_HOURS, WALLET_MIN_SCORED_BUYS,
     WALLET_MIN_AVG_PCT, WALLET_MIN_WIN_RATE, WALLET_BOT_TOKENS_PER_HOUR,
     WALLET_SIGNAL_MIN_WALLETS, WALLET_SIGNAL_WINDOW_MIN, WALLET_MAX_PENDING,
+    WALLET_IGNORE_SYMBOLS,
 )
+
+def is_memecoin(coin):
+    """False for wrapped coins / stablecoins (WETH, USDC, ...): buying those is not a signal."""
+    return str(coin.get("symbol", "")).strip().upper() not in WALLET_IGNORE_SYMBOLS
+
 
 TRADES_URL = "https://api.geckoterminal.com/api/v2/networks/{}/pools/{}/trades"
 
@@ -312,6 +318,7 @@ class WalletWatcher:
         """Read trades, judge old buys. Returns [(coin, smart wallets)] signals."""
 
         now = time.time() if now is None else now
+        self.single = []                # never replay last cycle's signals on skipped scans
 
         for c in coins:
             self.coins[(c.get("chain"), c["address"])] = c
@@ -322,7 +329,8 @@ class WalletWatcher:
         self.last_cycle = now
 
         # least-recently sampled pools first, busiest first among equals
-        candidates = [c for c in coins if c.get("pair_address") and c.get("chain") in GECKO_NETWORK]
+        candidates = [c for c in coins if c.get("pair_address") and c.get("chain") in GECKO_NETWORK
+                      and is_memecoin(c)]
         candidates.sort(key=lambda c: (self.sampled.get(c["pair_address"], float("-inf")), -c.get("volume_1h", 0)))
 
         from api.gecko_limit import is_rate_limited
@@ -354,14 +362,13 @@ class WalletWatcher:
         out = []
         for chain, token, wallets in self.book.signals():
             coin = self.coins.get((chain, token))
-            if coin:
+            if coin and is_memecoin(coin):
                 out.append((coin, wallets))
 
         # silent test: does copying just ONE smart wallet already make money?
-        self.single = []
         for chain, token, wallets in self.book.signals(1, self.book.signalled_one):
             coin = self.coins.get((chain, token))
-            if coin:
+            if coin and is_memecoin(coin):
                 self.single.append((coin, wallets))
 
         self.book.save()

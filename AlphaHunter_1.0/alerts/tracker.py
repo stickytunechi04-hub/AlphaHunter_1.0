@@ -85,7 +85,7 @@ class OutcomeTracker:
         if self.history_file and os.path.exists(self.history_file):
             try:
                 with open(self.history_file, encoding="utf-8") as f:
-                    return _repair_peaks(json.load(f))
+                    return _clean_wallet_tests(_repair_peaks(json.load(f)))
             except (OSError, ValueError):
                 pass
 
@@ -795,6 +795,26 @@ def format_milestone(record, milestone, price, now):
     lines.append("⚠ Not financial advice.")
 
     return "\n".join(lines)
+
+
+def _clean_wallet_tests(records, hours=SAME_COIN_HOURS):
+    """Drop bad 1-wallet test records from before the Dec 2026 fix: wrapped/stable coins
+    (WETH, USDS, ...) and the same coin recorded again on following scans."""
+
+    from config import WALLET_IGNORE_SYMBOLS
+
+    kept, last = [], {}
+    for r in records:
+        if r.get("strategy") == "wallets_one":
+            if str(r.get("symbol", "")).strip().upper() in WALLET_IGNORE_SYMBOLS:
+                continue
+            key = (r.get("chain"), r.get("address"))
+            t = r.get("time", 0)
+            if key in last and t - last[key] < hours * 3600:
+                continue
+            last[key] = t
+        kept.append(r)
+    return kept
 
 
 def _repair_peaks(records):

@@ -129,6 +129,36 @@ class TestWatcher(unittest.TestCase):
         self.assertEqual(w.errors, 1)
 
 
+class TestOneWalletFixes(unittest.TestCase):
+
+    def _watcher(self, smart):
+        from api.gecko_limit import Limiter
+        book = WalletBook(path=None)
+        book.is_smart = lambda w: w in smart
+        return WalletWatcher(book=book, fetch=lambda c, p: payload(trade("S")),
+                             price_lookup=lambda r: {}, cycle_seconds=60,
+                             limiter=Limiter(per_minute=100)), book
+
+    def test_single_signal_not_replayed_on_skipped_scans(self):
+        w, book = self._watcher({"S"})
+        coin = dict(address=TOKEN, chain="solana", pair_address="P", symbol="MEME")
+        w.cycle([coin], now=0)
+        self.assertEqual([c["symbol"] for c, _ in w.single], ["MEME"])
+        w.cycle([coin], now=30)                    # cycle skipped (too soon)
+        self.assertEqual(w.single, [])             # must not hand the same coin out again
+        w.cycle([coin], now=100)
+        self.assertEqual(w.single, [])             # already signalled once
+
+    def test_wrapped_and_stable_coins_never_signal(self):
+        w, book = self._watcher({"S"})
+        weth = dict(address=TOKEN, chain="solana", pair_address="P", symbol="WETH")
+        calls = []
+        w.fetch = lambda c, p: calls.append(p) or payload(trade("S"))
+        w.cycle([weth], now=0)
+        self.assertEqual(calls, [])                # its pools are not even sampled
+        self.assertEqual(w.single, [])
+
+
 class TestSummary(unittest.TestCase):
 
     def test_shows_best_wallets(self):
