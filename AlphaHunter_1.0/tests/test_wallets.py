@@ -159,6 +159,31 @@ class TestOneWalletFixes(unittest.TestCase):
         self.assertEqual(w.single, [])
 
 
+class TestBadPrices(unittest.TestCase):
+
+    def test_impossible_buy_result_not_counted(self):
+        book = WalletBook(path=None)
+        book.pending = [dict(wallet="W", chain="solana", address="T", price=1.0, time=0),
+                        dict(wallet="W", chain="solana", address="U", price=1.0, time=0)]
+        book.due = lambda now: list(book.pending)
+        book.judge({("solana", "T"): 5000.0, ("solana", "U"): 1.2}, now=99999)
+        self.assertEqual(book.stats["W"]["n"], 1)                  # only the real result
+        self.assertEqual(book.bad_prices, 1)
+        self.assertEqual(book.pending, [])                         # both buys are done
+
+    def test_wallets_with_impossible_scores_reset_on_load(self):
+        import json, os, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "book.json")
+            with open(path, "w") as f:
+                json.dump({"stats": {"junk": {"n": 5, "sum": 1936890.0, "wins": 2},
+                                     "real": {"n": 5, "sum": 400.0, "wins": 4}}}, f)
+            book = WalletBook(path=path)
+            self.assertEqual(set(book.stats), {"real"})
+            self.assertEqual(book.reset_wallets, ["junk"])
+            self.assertIn("judged again", book.summary())
+
+
 class TestSummary(unittest.TestCase):
 
     def test_shows_best_wallets(self):

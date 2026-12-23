@@ -26,7 +26,7 @@ from config import (
     WALLET_FILE, WALLET_MIN_BUY_USD, WALLET_EVAL_HOURS, WALLET_MIN_SCORED_BUYS,
     WALLET_MIN_AVG_PCT, WALLET_MIN_WIN_RATE, WALLET_BOT_TOKENS_PER_HOUR,
     WALLET_SIGNAL_MIN_WALLETS, WALLET_SIGNAL_WINDOW_MIN, WALLET_MAX_PENDING,
-    WALLET_IGNORE_SYMBOLS,
+    WALLET_IGNORE_SYMBOLS, WALLET_MAX_BUY_PCT, WALLET_RESET_AVG_PCT,
 )
 
 def is_memecoin(coin):
@@ -123,6 +123,12 @@ class WalletBook:
         data = self._load()
         self.pending = data.get("pending", [])     # buys waiting to be judged
         self.stats = data.get("stats", {})         # wallet -> {n, sum, wins}
+        self.bad_prices = 0                        # buys skipped because the price was impossible
+        # wallets that only look great because of an impossible price reading: judge them again
+        self.reset_wallets = [w for w, s in self.stats.items()
+                              if s.get("n") and s["sum"] / s["n"] > WALLET_RESET_AVG_PCT]
+        for w in self.reset_wallets:
+            del self.stats[w]
         self.bots = set(data.get("bots", []))
         self.firsts = set(data.get("firsts", []))  # "wallet|chain:token" already counted
         self.recent = []                           # (time, wallet, chain, token) for signals
@@ -219,12 +225,15 @@ class WalletBook:
         for p in due:
             price = prices.get((p["chain"], p["address"]))
             pct = -100.0 if not price else (price / p["price"] - 1) * 100
+            done.add(id(p))
+            if pct > WALLET_MAX_BUY_PCT:          # bad price reading: don't let it make a wallet "smart"
+                self.bad_prices += 1
+                continue
             pct = max(pct, -100.0) - cost
             s = self.stats.setdefault(p["wallet"], {"n": 0, "sum": 0.0, "wins": 0})
             s["n"] += 1
             s["sum"] += pct
             s["wins"] += pct > 0
-            done.add(id(p))
 
         self.pending = [p for p in self.pending if id(p) not in done]
 
@@ -275,6 +284,9 @@ class WalletBook:
         text = (f"👛 Wallets: {len(self.stats)} judged · {len(ready)} with {WALLET_MIN_SCORED_BUYS}+ buys · "
                 f"{len(self.smart_wallets())} smart · {len(self.bots)} bots ignored · "
                 f"{len(self.pending)} buys waiting 1h to be judged")
+        if self.reset_wallets or self.bad_prices:
+            text += (f"\n   🧹 Bad prices ignored: {self.bad_prices} buys · "
+                     f"{len(self.reset_wallets)} wallets with impossible scores are being judged again")
 
         if ready:
             best = sorted(ready, key=lambda ws: -ws[1]["sum"] / ws[1]["n"])[:3]

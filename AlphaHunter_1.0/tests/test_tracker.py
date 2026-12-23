@@ -332,3 +332,37 @@ class TestCleanWalletTests(unittest.TestCase):
         self.assertEqual([(r["strategy"], r["symbol"], r["time"]) for r in kept], [
             ("wallets_one", "EARTH", 0), ("wallets_one", "EARTH", 90000),
             ("survivor", "WETH", 0), ("survivor", "X", 0), ("survivor", "X", 60)])
+
+
+class TestBadCheckpoint(unittest.TestCase):
+
+    def test_impossible_saved_checkpoint_becomes_missed(self):
+        from alerts.tracker import _repair_peaks
+        r = dict(price=1.0, peak_price=1.06, checks={"1": {"price": 1330.0, "pct": 132918.0},
+                                                     "6": {"price": 0.5, "pct": -50.0}}, missed=[])
+        _repair_peaks([r])
+        self.assertEqual(list(r["checks"]), ["6"])
+        self.assertEqual(r["missed"], [1])
+
+    def test_real_big_winner_is_kept(self):
+        from alerts.tracker import _repair_peaks
+        r = dict(price=1.0, peak_price=56.0, checks={"6": {"price": 52.0, "pct": 5100.0}}, missed=[])
+        _repair_peaks([r])
+        self.assertIn("6", r["checks"])
+
+
+class TestCheckpointGlitch(unittest.TestCase):
+
+    def test_unconfirmed_huge_jump_at_checkpoint_is_missed_not_counted(self):
+        prices = {("solana", "A1"): 1300.0}
+        n = FakeNotifier()
+        t = OutcomeTracker(n, history_file=None, checkpoints=[1, 6, 24],
+                           price_lookup=lambda records: dict(prices))
+        t.record(coin(), now=0)
+        t.check_due(now=1 * H)
+        r = t.records[0]
+        self.assertNotIn("1", r["checks"])
+        self.assertIn(1, r["missed"])
+        prices[("solana", "A1")] = 1.1                  # the next real reading counts normally
+        t.check_due(now=6 * H)
+        self.assertAlmostEqual(r["checks"]["6"]["pct"], 10.0)

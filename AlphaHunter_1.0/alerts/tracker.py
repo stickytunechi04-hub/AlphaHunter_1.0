@@ -343,6 +343,10 @@ class OutcomeTracker:
                 result = {"price": 0, "pct": -100.0, "hours": hours, "gone": True}
             else:
                 self._observe(r, price, now)
+                if r.get("spike_price"):
+                    # an unconfirmed 20x+ jump is a bad price reading, not a result
+                    r["missed"].append(checkpoint)
+                    continue
                 result = {"price": price, "pct": round(_pct(price, r["price"]), 1), "hours": hours}
 
             r["checks"][str(checkpoint)] = result
@@ -828,6 +832,13 @@ def _repair_peaks(records):
         base = r.get("price")
         if not base or not r.get("peak_price"):
             continue
+        # a checkpoint 20x+ above anything the price was ever seen at = bad reading
+        for h, c in list((r.get("checks") or {}).items()):
+            cp = c.get("price") or 0
+            if cp >= base * SPIKE_FACTOR and r["peak_price"] < cp / 10:
+                del r["checks"][h]
+                r.setdefault("missed", []).append(float(h) if "." in h else int(h))
+                r["check_repaired"] = True
         checks = [c.get("price") or 0 for c in (r.get("checks") or {}).values()]
         best_check = max(checks + [base])
         if r["peak_price"] >= base * SPIKE_FACTOR and best_check < r["peak_price"] / 10:
