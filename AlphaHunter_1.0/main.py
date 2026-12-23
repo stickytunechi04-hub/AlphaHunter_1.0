@@ -35,16 +35,34 @@ def build_notifier(dry_run):
     if dry_run:
         return ConsoleNotifier()
 
-    notifier = TelegramNotifier()
+    from alerts.ntfy import NtfyNotifier, MultiNotifier
 
-    if not notifier.configured:
+    telegram = TelegramNotifier()
+    ntfy = NtfyNotifier()
+
+    if ntfy.configured:
+        # backup channel: alerts go to the ntfy app, and to Telegram too when it is set up
+        return MultiNotifier([ntfy] + ([telegram] if telegram.configured else []))
+
+    if not telegram.configured:
         raise SystemExit(
-            "❌ Telegram not configured.\n"
+            "❌ No alert channel configured.\n"
             "   Create a .env file with TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID\n"
-            "   (see .env.example), or run with --dry-run."
+            "   (see .env.example), run  python main.py --ntfy-setup,  or use --dry-run."
         )
 
-    return notifier
+    return telegram
+
+
+def telegram_of(notifier):
+    """The Telegram channel inside a notifier (for /commands), or None."""
+
+    from alerts.telegram import TelegramNotifier
+
+    for n in getattr(notifier, "notifiers", [notifier]):
+        if isinstance(n, TelegramNotifier) and n.configured:
+            return n
+    return None
 
 
 def show_candidates(manager, coins, sent, top=5):
@@ -123,13 +141,15 @@ def watch(scanner, notifier, interval, mode):
 
     info = {"started": time.time(), "scan_no": 0, "last_scan": None, "failures": 0}
 
-    from alerts.telegram import TelegramNotifier
-    if isinstance(notifier, TelegramNotifier) and notifier.configured:
+    telegram = telegram_of(notifier)
+    if telegram:
         from alerts.commands import CommandBot
         from alerts.backup import send_backup
-        CommandBot(notifier.token, notifier.chat_id, notifier.send, lambda: dict(info),
-                   backup=lambda: send_backup(notifier.send_document)).start()
+        CommandBot(telegram.token, telegram.chat_id, telegram.send, lambda: dict(info),
+                   backup=lambda: send_backup(telegram.send_document)).start()
         summary += "\nType /help in Telegram for commands"
+    if getattr(notifier, "notifiers", None):
+        summary += "\n📲 Alerts also go to the ntfy app"
 
     from alerts.daily import DailySummary
     daily = DailySummary(notifier.send)
@@ -423,6 +443,8 @@ def main():
     parser.add_argument("--no-browser", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--export-site", action="store_true",
                         help="write site/index.html: public results page to upload anywhere")
+    parser.add_argument("--ntfy-setup", action="store_true",
+                        help="set up phone alerts through the free ntfy app (Telegram backup)")
     parser.add_argument("--publish-site", action="store_true",
                         help="export the public page and upload it to Netlify now")
     parser.add_argument("--check-coin", metavar="ADDRESS",
@@ -451,6 +473,11 @@ def main():
         print(f"\n✅ Public page written: {os.path.abspath(path)}")
         print(f"   {payload['totals']['alerts']} signals included. Upload the 'site' folder to")
         print("   app.netlify.com/drop (free) — or open the file to preview it.")
+        return
+
+    if args.ntfy_setup:
+        from alerts.ntfy import setup
+        print("\n" + setup())
         return
 
     if args.publish_site:
