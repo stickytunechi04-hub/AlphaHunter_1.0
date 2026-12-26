@@ -443,6 +443,12 @@ def main():
     parser.add_argument("--no-browser", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--export-site", action="store_true",
                         help="write site/index.html: public results page to upload anywhere")
+    parser.add_argument("--bought", nargs=2, metavar=("SYMBOL", "DOLLARS"),
+                        help="log a REAL buy: coin and dollars spent (fees included)")
+    parser.add_argument("--sold", nargs=2, metavar=("TRADE", "DOLLARS"),
+                        help="log a REAL sell: trade number (or symbol) and dollars received")
+    parser.add_argument("--trades", action="store_true",
+                        help="show your real-money trades, profit and loss limit")
     parser.add_argument("--ntfy-setup", action="store_true",
                         help="set up phone alerts through the free ntfy app (Telegram backup)")
     parser.add_argument("--publish-site", action="store_true",
@@ -473,6 +479,16 @@ def main():
         print(f"\n✅ Public page written: {os.path.abspath(path)}")
         print(f"   {payload['totals']['alerts']} signals included. Upload the 'site' folder to")
         print("   app.netlify.com/drop (free) — or open the file to preview it.")
+        return
+
+    if args.bought or args.sold or args.trades:
+        from core.journal import Journal
+        journal = Journal()
+        if args.bought:
+            print("\n" + journal.buy(*args.bought)[1])
+        if args.sold:
+            print("\n" + journal.sell(*args.sold)[1])
+        print("\n" + journal.report())
         return
 
     if args.ntfy_setup:

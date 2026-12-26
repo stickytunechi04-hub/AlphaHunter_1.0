@@ -23,4 +23,5 @@ alphahunter.lock
 wallet_book.json
 daily_state.json
 publish_state.json
+real_trades.json
 site/

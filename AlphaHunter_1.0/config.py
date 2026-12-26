@@ -216,3 +216,9 @@ PUBLIC_STATE_FILE = "publish_state.json"
 # Visitor counts for the public page (Cloudflare Web Analytics: free, no cookies,
 # counts only — never names). Paste the token from Cloudflare here, e.g. "abc123...".
 PUBLIC_ANALYTICS_TOKEN = None
+
+
+# ---- Real-money journal (python main.py --bought / --sold / --trades) ----
+REAL_TRADES_FILE = "real_trades.json"
+REAL_LOSS_LIMIT = 100              # $: new buys are refused once real losses reach this
+REAL_MAX_STAKE = 20                # $ per trade agreed for the first real trades (warning only)
