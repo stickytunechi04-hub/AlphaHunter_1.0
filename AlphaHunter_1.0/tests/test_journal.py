@@ -48,6 +48,14 @@ class TestJournal(unittest.TestCase):
         self.assertFalse(j.sell("9", 5)[0])
         self.assertIn("more than the agreed $20", j.buy("A", 50)[1])
 
+    def test_delete(self):
+        j = self.make()
+        j.buy("A", 20); j.sell("1", 30); j.buy("B", 5)
+        self.assertTrue(j.delete("1")[0])
+        self.assertFalse(j.delete("9")[0])
+        self.assertEqual(Journal(path=j.path).profit(), 0)
+        self.assertEqual(j.buy("C", 5)[1].split()[2], "#3:")     # numbers never reused
+
     def test_report_empty_and_open(self):
         j = self.make()
         self.assertIn("no trades yet", j.report())

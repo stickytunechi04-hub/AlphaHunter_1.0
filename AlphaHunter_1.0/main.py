@@ -460,6 +460,8 @@ def main():
                         help="log a REAL buy: coin and dollars spent (fees included)")
     parser.add_argument("--sold", nargs=2, metavar=("TRADE", "DOLLARS"),
                         help="log a REAL sell: trade number (or symbol) and dollars received")
+    parser.add_argument("--delete-trade", metavar="TRADE",
+                        help="remove a mistaken journal entry by its number")
     parser.add_argument("--trades", action="store_true",
                         help="show your real-money trades, profit and loss limit")
     parser.add_argument("--phone-setup", action="store_true",
@@ -496,13 +498,15 @@ def main():
         print("   app.netlify.com/drop (free) — or open the file to preview it.")
         return
 
-    if args.bought or args.sold or args.trades:
+    if args.bought or args.sold or args.trades or args.delete_trade:
         from core.journal import Journal
         journal = Journal()
         if args.bought:
             print("\n" + journal.buy(*args.bought)[1])
         if args.sold:
             print("\n" + journal.sell(*args.sold)[1])
+        if args.delete_trade:
+            print("\n" + journal.delete(args.delete_trade)[1])
         print("\n" + journal.report())
         return
 

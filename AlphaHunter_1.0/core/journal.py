@@ -5,6 +5,7 @@ Real-trade journal: your REAL money trades, logged by hand.
     python main.py --sold 1 23.40           got $23.40 back when selling trade #1
     python main.py --sold PUNCH 23.40       (or close the latest open PUNCH trade)
     python main.py --trades                 real profit so far + loss limit left
+    python main.py --delete-trade 1         remove a mistaken entry
 
 Enter what actually left and came back to your wallet in dollars, so fees,
 slippage and price impact are all included automatically.
@@ -127,6 +128,16 @@ class Journal:
             msg += (f"\n🛑 STOP — real losses reached your ${self.loss_limit:g} limit. "
                     "No new trades until we review.")
         return True, msg
+
+    def delete(self, which):
+        """Remove a mistaken entry by trade number."""
+
+        trade = next((t for t in self.trades if str(t["id"]) == str(which)), None)
+        if not trade:
+            return False, f"❌ No trade #{which}."
+        self.trades.remove(trade)
+        self._save()
+        return True, f"🗑 Trade #{trade['id']} {trade['symbol']} deleted."
 
     # -- report ----------------------------------------------------------
 
