@@ -263,6 +263,32 @@ def start_in_background(pin, info=None, port=PHONE_PORT):
     return f"http://{lan_ip()}:{port}"
 
 
+class AddressWatch(threading.Thread):
+    """Tell the phone (via ntfy/Telegram) when this PC's Wi-Fi address changes."""
+
+    def __init__(self, send, port=PHONE_PORT, every=300, get_ip=None):
+        super().__init__(daemon=True, name="phone-address")
+        self.send, self.port, self.every = send, port, every
+        self.get_ip = get_ip or lan_ip
+        self.last = self.get_ip()
+
+    def check(self):
+        ip = self.get_ip()
+        if ip != self.last and ip != "127.0.0.1":
+            self.last = ip
+            try:
+                self.send(f"📱 Phone app has a new address: http://{ip}:{self.port}")
+            except Exception:
+                pass
+            return True
+        return False
+
+    def run(self):
+        while True:
+            time.sleep(self.every)
+            self.check()
+
+
 # -- one-time setup ---------------------------------------------------------
 
 def setup(env_path=".env", make_pin=None, port=PHONE_PORT):

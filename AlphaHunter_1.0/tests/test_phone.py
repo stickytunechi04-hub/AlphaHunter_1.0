@@ -89,6 +89,15 @@ class TestPhoneApp(unittest.TestCase):
         with self.assertRaises(ValueError):
             phone.make_server("12", port=0)
 
+    def test_address_watch(self):
+        ips, sent = ["10.0.0.5"], []
+        w = phone.AddressWatch(sent.append, port=8060, get_ip=lambda: ips[0])
+        self.assertFalse(w.check())
+        ips[0] = "10.0.0.9"
+        self.assertTrue(w.check())
+        self.assertIn("http://10.0.0.9:8060", sent[0])
+        self.assertFalse(w.check())
+
     def test_setup_creates_pin_once(self):
         env = os.path.join(self.dir, ".env")
         with open(env, "w") as f:

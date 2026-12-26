@@ -161,8 +161,10 @@ def watch(scanner, notifier, interval, mode):
         from dashboard.phone import start_in_background
         phone_url = start_in_background(phone_pin, info=info)
         if phone_url:
+            from dashboard.phone import AddressWatch
             print(f"📱 Phone app: {phone_url}  (same Wi-Fi, PIN in .env)")
-            summary += "\n📱 Phone app is on (home Wi-Fi)"
+            summary += f"\n📱 Phone app: {phone_url}"
+            AddressWatch(notifier.send).start()
 
     from alerts.daily import DailySummary
     daily = DailySummary(notifier.send)
