@@ -54,7 +54,7 @@ class TestJournal(unittest.TestCase):
         self.assertTrue(j.delete("1")[0])
         self.assertFalse(j.delete("9")[0])
         self.assertEqual(Journal(path=j.path).profit(), 0)
-        self.assertEqual(j.buy("C", 5)[1].split()[2], "#3:")     # numbers never reused
+        self.assertEqual(j.buy("C", 5)[1].split()[2], "#3")     # numbers never reused
 
     def test_report_empty_and_open(self):
         j = self.make()
