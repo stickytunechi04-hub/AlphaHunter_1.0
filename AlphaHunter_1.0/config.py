@@ -222,3 +222,6 @@ PUBLIC_ANALYTICS_TOKEN = None
 REAL_TRADES_FILE = "real_trades.json"
 REAL_LOSS_LIMIT = 100              # $: new buys are refused once real losses reach this
 REAL_MAX_STAKE = 20                # $ per trade agreed for the first real trades (warning only)
+
+# ---- Phone app (python main.py --phone-setup; PIN lives in .env as PHONE_PIN) ----
+PHONE_PORT = 8060

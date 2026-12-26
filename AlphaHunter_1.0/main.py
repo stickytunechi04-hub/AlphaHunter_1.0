@@ -151,6 +151,19 @@ def watch(scanner, notifier, interval, mode):
     if getattr(notifier, "notifiers", None):
         summary += "\n📲 Alerts also go to the ntfy app"
 
+    try:
+        from dotenv import load_dotenv
+        load_dotenv()
+    except ImportError:
+        pass
+    phone_pin = os.getenv("PHONE_PIN", "").strip()
+    if phone_pin:
+        from dashboard.phone import start_in_background
+        phone_url = start_in_background(phone_pin, info=info)
+        if phone_url:
+            print(f"📱 Phone app: {phone_url}  (same Wi-Fi, PIN in .env)")
+            summary += "\n📱 Phone app is on (home Wi-Fi)"
+
     from alerts.daily import DailySummary
     daily = DailySummary(notifier.send)
 
@@ -449,6 +462,8 @@ def main():
                         help="log a REAL sell: trade number (or symbol) and dollars received")
     parser.add_argument("--trades", action="store_true",
                         help="show your real-money trades, profit and loss limit")
+    parser.add_argument("--phone-setup", action="store_true",
+                        help="set up the phone app (PIN + address for your home Wi-Fi)")
     parser.add_argument("--ntfy-setup", action="store_true",
                         help="set up phone alerts through the free ntfy app (Telegram backup)")
     parser.add_argument("--publish-site", action="store_true",
@@ -489,6 +504,11 @@ def main():
         if args.sold:
             print("\n" + journal.sell(*args.sold)[1])
         print("\n" + journal.report())
+        return
+
+    if args.phone_setup:
+        from dashboard.phone import setup as phone_setup
+        print("\n" + phone_setup())
         return
 
     if args.ntfy_setup:

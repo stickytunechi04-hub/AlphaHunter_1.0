@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14"><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg">
+<title>AlphaHunter</title>
+<style>
+ :root{--bg:#0b0e14;--panel:#121722;--line:#232b3b;--text:#e6eaf2;--muted:#8b95a8;--green:#2fd27a;--red:#ff5d6c;--amber:#ffb547;--violet:#a98bff}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,Roboto,sans-serif;padding:14px 14px 40px}
+ header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+ header img{width:34px;height:34px;border-radius:9px}
+ header b{font-size:19px;flex:1}
+ .pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:13px}
+ .dot{width:8px;height:8px;border-radius:50%;background:#5d6679}.dot.ok{background:var(--green)}.dot.bad{background:var(--red)}
+ .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+ .card h2{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 10px;text-transform:uppercase;letter-spacing:.5px}
+ .big{font-size:30px;font-weight:700}.green{color:var(--green)}.red{color:var(--red)}.amber{color:var(--amber)}.muted{color:var(--muted)}
+ .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+ .row:first-of-type{border-top:0}
+ .sym{font-weight:700}.small{font-size:12.5px}
+ .bar{height:8px;border-radius:99px;background:#232b3b;overflow:hidden;margin:8px 0 4px}.bar i{display:block;height:100%;background:var(--amber)}
+ button{font:inherit;border:0;border-radius:11px;padding:9px 12px;background:#232b3b;color:var(--text);font-weight:600}
+ button.primary{background:var(--violet);color:#0b0e14}
+ input{font:inherit;width:100%;padding:11px;border-radius:11px;border:1px solid var(--line);background:#0b0e14;color:var(--text)}
+ .form{display:grid;grid-template-columns:1fr 90px;gap:8px;margin-top:10px}.form button{grid-column:span 2;padding:12px}
+ .msg{white-space:pre-line;margin-top:10px;font-size:14px}
+ .btns{display:flex;gap:6px}
+ .tag{font-size:11px;padding:2px 7px;border-radius:99px;background:#232b3b;color:var(--muted)}
+</style></head><body>
+
+<header><img src="/icon.svg" alt=""><b>AlphaHunter</b><span class="pill" id="bot"><span class="dot"></span>…</span></header>
+
+<div class="card" id="surv"><h2>🏛 Survivor strategy</h2><div class="muted">Loading…</div></div>
+<div class="card" id="journal"><h2>📒 My real trades</h2><div class="muted">Loading…</div></div>
+
+<div class="card"><h2>➕ Log a buy</h2>
+ <div class="form">
+  <input id="bSym" placeholder="Coin (e.g. PUNCH)" autocapitalize="characters">
+  <input id="bUsd" inputmode="decimal" placeholder="$" value="20">
+  <button class="primary" onclick="buy()">Log buy</button>
+ </div>
+ <div class="msg" id="bMsg"></div>
+</div>
+
+<div class="card" id="alerts"><h2>🔔 Latest Survivor alerts</h2><div class="muted">Loading…</div></div>
+
+<p class="muted small" style="text-align:center">Paper results until proven · this app never trades for you<br>
+<a href="#" onclick="logout()" style="color:var(--muted)">Lock</a> · <a href="#" onclick="load()" style="color:var(--muted)">Refresh</a></p>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = x => (x < 0 ? '-$' : '+$') + Math.abs(x).toFixed(2);
+const pct = x => x == null ? '–' : x === 'missed' ? 'missed' : x === 'GONE' ? 'GONE' : (x > 0 ? '+' : '') + Math.round(x) + '%';
+const cls = x => typeof x !== 'number' ? 'muted' : x >= 0 ? 'green' : 'red';
+function ago(t, now) {
+  if (!t) return 'never'; const s = now - t;
+  if (s < 90) return Math.round(s) + 's ago'; if (s < 5400) return Math.round(s / 60) + 'm ago';
+  if (s < 172800) return Math.round(s / 3600) + 'h ago'; return Math.round(s / 86400) + 'd ago';
+}
+const hhmm = t => new Date(t * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+
+let D = null;
+async function load() {
+  const r = await fetch('/api/app');
+  if (r.status === 401) return location.reload();
+  D = await r.json();
+  if (D.error) { $('surv').innerHTML = '<h2>Error</h2><div class="red">' + esc(D.error) + '</div>'; return; }
+  drawBot(); drawSurv(); drawJournal(); drawAlerts();
+}
+
+function drawBot() {
+  const b = D.bot, el = $('bot');
+  if (!b) { el.innerHTML = '<span class="dot"></span>status unknown'; return; }
+  el.innerHTML = b.ok ? '<span class="dot ok"></span>running · ' + esc(ago(b.last_scan, D.now))
+                      : '<span class="dot bad"></span>not scanning · ' + esc(ago(b.last_scan, D.now));
+}
+
+function drawSurv() {
+  const s = D.survivor;
+  if (!s) { $('surv').innerHTML = '<h2>🏛 Survivor strategy</h2><div class="muted">No data yet</div>'; return; }
+  const v = {proven: ['✅ PROFITABLE so far', 'green'], losing: ['❌ still losing', 'red'],
+             promising: ['🟡 promising — needs ' + s.proof_n + ' results', 'amber'],
+             testing: ['🧪 testing', 'muted']}[s.status] || ['?', 'muted'];
+  const n = s.n || 0;
+  $('surv').innerHTML = '<h2>🏛 Survivor strategy</h2>' +
+    '<div class="' + v[1] + '" style="font-weight:700;font-size:17px">' + v[0] + '</div>' +
+    (s.avg != null ? '<div class="big ' + cls(s.avg) + '">' + (s.avg > 0 ? '+' : '') + s.avg + '% <span class="muted small">per trade, after ' + D.cost_pct + '% costs</span></div>' : '') +
+    '<div class="muted small">' + esc(s.plan || '') + '</div>' +
+    '<div class="bar"><i style="width:' + Math.min(100, n / s.proof_n * 100) + '%;background:var(--violet)"></i></div>' +
+    '<div class="small muted">' + n + ' trades judged (need ' + s.proof_n + '+)' +
+    (s.win_rate != null ? ' · ' + Math.round(s.win_rate * 100) + '% win' : '') +
+    (s.total != null ? ' · ' + (s.total >= 0 ? '+' : '') + s.total + '$ on $100 bets' : '') + '</div>' +
+    '<div class="small muted" style="margin-top:6px">Last alert ' + esc(ago(s.last_alert, D.now)) + '</div>';
+}
+
+function drawJournal() {
+  const j = D.journal, open = j.trades.filter(t => t.received == null), done = j.trades.filter(t => t.received != null);
+  let h = '<h2>📒 My real trades</h2>';
+  if (j.limit_hit) h += '<div class="red" style="font-weight:700;margin-bottom:8px">🛑 STOP — loss limit reached. No new trades.</div>';
+  h += '<div class="big ' + cls(j.profit) + '">' + money(j.profit) + '</div>' +
+       '<div class="small muted">' + j.closed + ' closed · ' + j.wins + ' won</div>';
+  if (j.loss_limit != null) {
+    const used = Math.min(100, j.loss_used / j.loss_limit * 100);
+    h += '<div class="bar"><i style="width:' + used + '%;background:' + (used >= 100 ? 'var(--red)' : 'var(--amber)') + '"></i></div>' +
+         '<div class="small muted">Loss limit $' + j.loss_limit + ' · $' + (j.loss_limit - j.loss_used).toFixed(2) + ' left</div>';
+  }
+  for (const t of open) {
+    const deadline = t.bought + 6 * 3600, late = D.now > deadline;
+    h += '<div class="row"><div><span class="sym">#' + t.id + ' ' + esc(t.symbol) + '</span> <span class="tag">open</span><br>' +
+         '<span class="small ' + (late ? 'red' : 'muted') + '">$' + t.spent.toFixed(2) + ' · bought ' + hhmm(t.bought) +
+         (late ? ' · ⏰ 6h passed — SELL NOW' : ' · sell by ' + hhmm(deadline) + ' or at +20%') + '</span></div>' +
+         '<button class="primary" onclick="sell(' + t.id + ')">Sold</button></div>';
+  }
+  for (const t of done.slice(0, 10)) {
+    const p = t.received - t.spent;
+    h += '<div class="row"><div><span class="sym">#' + t.id + ' ' + esc(t.symbol) + '</span><br><span class="small muted">$' +
+         t.spent.toFixed(2) + ' → $' + t.received.toFixed(2) + '</span></div><div class="' + cls(p) + '">' + money(p) +
+         ' <span class="small">(' + (p / t.spent * 100 >= 0 ? '+' : '') + (p / t.spent * 100).toFixed(1) + '%)</span></div></div>';
+  }
+  if (!j.trades.length) h += '<div class="muted small" style="margin-top:8px">No real trades yet.</div>';
+  $('journal').innerHTML = h;
+}
+
+function drawAlerts() {
+  let h = '<h2>🔔 Latest Survivor alerts</h2>';
+  if (!D.recent.length) h += '<div class="muted">None yet</div>';
+  D.recent.forEach((a, i) => {
+    h += '<div class="row"><div><span class="sym">' + esc(a.symbol) + '</span> <span class="tag">' + esc(a.chain) + '</span><br>' +
+         '<span class="small muted">' + esc(ago(a.time, D.now)) + ' · 1h <span class="' + cls(a.h1) + '">' + pct(a.h1) +
+         '</span> · 6h <span class="' + cls(a.h6) + '">' + pct(a.h6) + '</span> · peak ' + pct(a.peak) + '</span></div>' +
+         '<div class="btns"><button onclick="copyAddr(' + i + ', this)">Copy</button><button onclick="prefill(' + i + ')">Buy</button></div></div>';
+  });
+  $('alerts').innerHTML = h;
+}
+
+async function copyAddr(i, btn) {
+  const a = D.recent[i].address;
+  try { await navigator.clipboard.writeText(a); btn.textContent = '✓'; }
+  catch (e) { prompt('Copy this address:', a); }
+}
+function prefill(i) {
+  $('bSym').value = D.recent[i].symbol; $('bUsd').focus();
+  $('bMsg').textContent = '⚠ Address check in Phantom: ' + D.recent[i].address;
+  window.scrollTo({top: $('bSym').getBoundingClientRect().top + scrollY - 80, behavior: 'smooth'});
+}
+
+async function post(url, body) {
+  const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  return r.json().catch(() => ({ok: false, msg: 'Error'}));
+}
+async function buy() {
+  const d = await post('/api/buy', {symbol: $('bSym').value, dollars: $('bUsd').value});
+  $('bMsg').textContent = d.msg.replace(/\n.*python main\.py.*$/m, '');
+  if (d.ok) { $('bSym').value = ''; load(); }
+}
+async function sell(id) {
+  const v = prompt('Trade #' + id + ': how many $ came back to your wallet?');
+  if (v == null || v.trim() === '') return;
+  const d = await post('/api/sell', {trade: String(id), dollars: v});
+  alert(d.msg); load();
+}
+async function logout() { await post('/logout', {}); location.reload(); }
+
+load(); setInterval(load, 60000);
+</script></body></html>
