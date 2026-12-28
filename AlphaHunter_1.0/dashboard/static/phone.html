@@ -127,7 +127,8 @@ function drawJournal() {
     h += '<div class="row"><div><span class="sym">#' + t.id + ' ' + esc(t.symbol) + '</span> <span class="tag">open</span><br>' +
          '<span class="small ' + (late ? 'red' : 'muted') + '">$' + t.spent.toFixed(2) + ' · bought ' + hhmm(t.bought) +
          (late ? ' · ⏰ 6h passed — SELL NOW' : ' · sell by ' + hhmm(deadline) + ' or at +20%') + '</span></div>' +
-         '<button class="primary" onclick="sell(' + t.id + ')">Sold</button></div>';
+         '<div class="btns"><button onclick="del(' + t.id + ')" title="Delete mistaken entry">✕</button>' +
+         '<button class="primary" onclick="sell(' + t.id + ')">Sold</button></div></div>';
   }
   for (const t of done.slice(0, 10)) {
     const p = t.received - t.spent;
@@ -175,6 +176,11 @@ async function sell(id) {
   const v = prompt('Trade #' + id + ': how many $ came back to your wallet?');
   if (v == null || v.trim() === '') return;
   const d = await post('/api/sell', {trade: String(id), dollars: v});
+  alert(d.msg); load();
+}
+async function del(id) {
+  if (!confirm('Delete trade #' + id + '? Only do this if it was logged by mistake (no real buy).')) return;
+  const d = await post('/api/delete', {trade: String(id)});
   alert(d.msg); load();
 }
 async function logout() { await post('/logout', {}); location.reload(); }

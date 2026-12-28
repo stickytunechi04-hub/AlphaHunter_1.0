@@ -45,6 +45,8 @@ class TestJournal(unittest.TestCase):
     def test_bad_input_and_big_stake_warning(self):
         j = self.make()
         self.assertFalse(j.buy("A", "twenty")[0])
+        self.assertFalse(j.buy("", 20)[0])
+        self.assertFalse(j.buy("?", 20)[0])
         self.assertFalse(j.sell("9", 5)[0])
         self.assertIn("more than the agreed $20", j.buy("A", 50)[1])
 

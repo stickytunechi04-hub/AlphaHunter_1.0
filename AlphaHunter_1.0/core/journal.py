@@ -75,6 +75,9 @@ class Journal:
         """Returns (ok, message)."""
 
         now = time.time() if now is None else now
+        symbol = str(symbol or "").strip()
+        if not symbol or symbol == "?":
+            return False, "❌ Enter the coin name, e.g.  PUNCH"
         try:
             spent = float(spent)
         except (TypeError, ValueError):

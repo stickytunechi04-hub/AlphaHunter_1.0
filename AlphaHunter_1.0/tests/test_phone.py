@@ -70,6 +70,10 @@ class TestPhoneApp(unittest.TestCase):
         self.assertTrue(json.loads(b)["ok"])
         d = json.loads(self.req("/api/app", cookie=cookie)[1])
         self.assertEqual(d["journal"]["profit"], 2.0)
+        s, b, _ = self.req("/api/buy", {"symbol": "", "dollars": "20"}, cookie=cookie)
+        self.assertEqual(s, 400)
+        s, b, _ = self.req("/api/delete", {"trade": "1"}, cookie=cookie)
+        self.assertTrue(json.loads(b)["ok"])
 
     def test_lockout_after_wrong_pins(self):
         for _ in range(phone.MAX_TRIES):

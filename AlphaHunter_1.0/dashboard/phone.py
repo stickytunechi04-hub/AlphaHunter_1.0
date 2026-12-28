@@ -226,7 +226,9 @@ class PhoneHandler(BaseHTTPRequestHandler):
         body = self._body()
         journal = Journal(path=self.journal_path)
         if path == "/api/buy":
-            ok, msg = journal.buy(str(body.get("symbol", "")).strip() or "?", body.get("dollars"))
+            ok, msg = journal.buy(str(body.get("symbol", "")).strip(), body.get("dollars"))
+        elif path == "/api/delete":
+            ok, msg = journal.delete(str(body.get("trade", "")).strip())
         elif path == "/api/sell":
             ok, msg = journal.sell(str(body.get("trade", "")).strip(), body.get("dollars"))
         else:
