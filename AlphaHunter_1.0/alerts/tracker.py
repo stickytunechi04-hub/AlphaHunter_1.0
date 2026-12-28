@@ -791,6 +791,7 @@ def format_milestone(record, milestone, price, now):
         f"🎯 <b>${e(record['symbol'])} +{milestone}% since alert</b> ({multiple:.1f}x)",
         f"Alert ${record['price']:.10g} → now ${price:.10g} · {elapsed} after alert",
         "Most new coins fall back later — consider taking some profit.",
+        "📌 For people who bought at the alert — NOT a new buy signal (the rise already happened).",
     ]
 
     if record.get("url"):
