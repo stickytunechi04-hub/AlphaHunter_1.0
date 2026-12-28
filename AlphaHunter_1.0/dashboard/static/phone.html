@@ -37,6 +37,7 @@
 <div class="card" id="surv"><h2>🏛 Survivor strategy</h2><div class="muted">Loading…</div></div>
 <details class="card" id="rules"><summary>📋 Trading rules <span class="muted small">(tap to open)</span></summary>
  <ol>
+  <li class="rule">⛓ Solana coins only. Skip alerts on Ethereum, Base, BSC and others: selling there needs extra coins for fees (your WFRAX got stuck this way). In Phantom, check the coin shows the Solana logo, not ◆.</li>
   <li><b>Only 🏛 SURVIVOR alerts.</b> Ignore everything else (Trending, Perps, Predict, other alerts).</li>
   <li><b>Buy:</b> tap <b>Copy</b> below → Phantom → Search → <b>paste the address</b> (never the name) → Buy → check the name → slide. Then <b>Log buy</b> here.</li>
   <li><b>Stake:</b> <span class="rule">$15 for the first trade, then $20. Never more.</span> Keep ~$2 of SOL for fees.</li>
@@ -144,7 +145,7 @@ function drawAlerts() {
   let h = '<h2>🔔 Latest Survivor alerts</h2>';
   if (!D.recent.length) h += '<div class="muted">None yet</div>';
   D.recent.forEach((a, i) => {
-    h += '<div class="row"><div><span class="sym">' + esc(a.symbol) + '</span> <span class="tag">' + esc(a.chain) + '</span><br>' +
+    h += '<div class="row"><div><span class="sym">' + esc(a.symbol) + '</span> <span class="tag"' + (a.chain === 'solana' ? '' : ' style="color:var(--red)"') + '>' + esc(a.chain) + (a.chain === 'solana' ? '' : ' · skip') + '</span><br>' +
          '<span class="small muted">' + esc(ago(a.time, D.now)) + ' · 1h <span class="' + cls(a.h1) + '">' + pct(a.h1) +
          '</span> · 6h <span class="' + cls(a.h6) + '">' + pct(a.h6) + '</span> · peak ' + pct(a.peak) + '</span></div>' +
          '<div class="btns"><button onclick="copyAddr(' + i + ', this)">Copy</button><button onclick="prefill(' + i + ')">Buy</button></div></div>';
