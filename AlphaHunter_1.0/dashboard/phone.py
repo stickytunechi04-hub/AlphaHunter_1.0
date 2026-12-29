@@ -72,14 +72,20 @@ def app_data(history_file, wallet_file, journal_path, info=None, now=None):
     now = time.time() if now is None else now
     built = data.build(history_file, wallet_file, now=now, limit=400)
 
-    surv = next((s for s in built["strategies"] if s["key"] == "survivor"), None)
-    survivor = None
-    if surv:
+    def summary(key, plan_name=None):
+        surv = next((s for s in built["strategies"] if s["key"] == key), None)
+        if not surv:
+            return None
         best = surv.get("best") or {}
-        survivor = {"status": surv["status"], "alerts": surv["alerts"], "proof_n": surv["proof_n"],
-                    "plan": best.get("name"), "n": best.get("n", 0), "avg": best.get("avg"),
-                    "win_rate": best.get("win_rate"), "total": best.get("total_per_100"),
-                    "last_alert": surv["last_alert"]}
+        if plan_name:                      # judge a test on its own planned exit, not the best one
+            best = next((p for p in surv["plans"] if p["name"] == plan_name and p["n"]), {})
+        return {"status": surv["status"], "alerts": surv["alerts"], "proof_n": surv["proof_n"],
+                "plan": best.get("name") or plan_name, "n": best.get("n", 0), "avg": best.get("avg"),
+                "win_rate": best.get("win_rate"), "total": best.get("total_per_100"),
+                "last_alert": surv["last_alert"]}
+
+    survivor = summary("survivor")
+    survivor_v2 = summary("survivor_v2", plan_name="Sell at +30%, else 6h")
 
     recent = [a for a in built["alerts"] if a["strategy"] == "survivor" and a["kind"] == "alert"][:15]
 
@@ -99,7 +105,7 @@ def app_data(history_file, wallet_file, journal_path, info=None, now=None):
                "trades": list(reversed(j.trades))[:50]}
 
     return {"now": now, "data_updated": built["data_updated"], "cost_pct": built["cost_pct"],
-            "bot": bot, "survivor": survivor, "recent": recent, "journal": journal}
+            "bot": bot, "survivor": survivor, "survivor_v2": survivor_v2, "recent": recent, "journal": journal}
 
 
 def check_text(address, check=None):

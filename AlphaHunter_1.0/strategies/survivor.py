@@ -14,9 +14,9 @@ score(coin)    -> 0-100, used only to rank qualifying coins
 import re
 import time
 
-from config import SURVIVOR, SURVIVOR_LOOSE
+from config import SURVIVOR, SURVIVOR_LOOSE, SURVIVOR_V2
 
-RULES = {"survivor": SURVIVOR, "survivor_loose": SURVIVOR_LOOSE}
+RULES = {"survivor": SURVIVOR, "survivor_loose": SURVIVOR_LOOSE, "survivor_v2": SURVIVOR_V2}
 
 
 def age_hours(coin, now=None):
@@ -78,6 +78,9 @@ def check(coin, now=None, rules=None):
     kind = not_a_meme(coin)
     if kind:
         no("not a memecoin", kind)
+
+    if R.get("chains") and coin.get("chain") not in R["chains"]:
+        no("other chain", f"chain {coin.get('chain')} not in {'/'.join(R['chains'])}")
 
     age = age_hours(coin, now)
     if age is None or age < R["min_age_hours"]:

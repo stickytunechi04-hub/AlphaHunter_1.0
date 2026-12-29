@@ -34,6 +34,13 @@ class TestSurvivorRules(unittest.TestCase):
         self.assertEqual(survivor.blockers(coin(), now=NOW), [])
         self.assertGreater(survivor.score(coin(), now=NOW), 50)
 
+    def test_v2_solana_and_week_old_only(self):
+        v2 = survivor.RULES["survivor_v2"]
+        self.assertEqual(survivor.blockers(coin(days=10), now=NOW, rules=v2), [])
+        self.assertTrue(any("chain" in b for b in survivor.blockers(coin(chain="bsc"), now=NOW, rules=v2)))
+        self.assertTrue(any("too new" in b for b in survivor.blockers(coin(days=5), now=NOW, rules=v2)))
+        self.assertEqual(survivor.blockers(coin(chain="bsc"), now=NOW), [])        # old Survivor unchanged
+
     def test_each_rule(self):
         cases = {
             "too new": coin(days=1),

@@ -627,13 +627,14 @@ class OutcomeTracker:
 
         names = {"survivor": "🏛 SURVIVOR strategy (older coins) — Telegram",
                  "survivor_loose": "🏛~ SURVIVOR-LOOSE (relaxed rules) — silent",
+                 "survivor_v2": "🏛2 SURVIVOR-V2 test (Solana, 7d+ old, sell +30%/6h) — silent",
                  "launch": "🚀 LAUNCH strategy (new coins) — silent",
                  "wallets": "👛 WALLETS strategy (2+ smart wallets buying) — silent",
                  "wallets_one": "👛1 ONE-WALLET test (1 smart wallet buying) — silent"}
 
         lines = [f"📊 AlphaHunter scorecard — {len(alerts)} alerts tracked"]
 
-        for strategy in ("survivor", "survivor_loose", "launch", "wallets", "wallets_one"):
+        for strategy in ("survivor", "survivor_v2", "survivor_loose", "launch", "wallets", "wallets_one"):
 
             group = [r for r in alerts if r.get("strategy", "launch") == strategy]
 
@@ -694,7 +695,7 @@ class OutcomeTracker:
         kind = r.get("kind", "alert")
 
         if kind == "alert":
-            prefix = {"survivor": "🏛", "survivor_loose": "🏛~", "wallets": "👛", "wallets_one": "👛1"}.get(r.get("strategy"), "")
+            prefix = {"survivor": "🏛", "survivor_loose": "🏛~", "survivor_v2": "🏛2", "wallets": "👛", "wallets_one": "👛1"}.get(r.get("strategy"), "")
             return (prefix + r["reason"])[:9]
 
         return {"blocked_safety": "👻RUGCHK", "blocked_copycat": "👻COPY"}.get(kind, "👻" + kind[:7])

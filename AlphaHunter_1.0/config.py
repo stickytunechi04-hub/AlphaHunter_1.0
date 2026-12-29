@@ -99,6 +99,7 @@ STRATEGY_NOTIFY = {
     "launch": False,     # tracked silently (paper only) — it lost money in testing
     "survivor": True,    # sent to Telegram, tagged SURVIVOR
     "survivor_loose": False,  # relaxed survivor rules, silent: collects data faster
+    "survivor_v2": False,     # Dec 29 2026 candidate, silent paper test (see SURVIVOR_V2)
 }
 
 SURVIVOR = {
@@ -133,6 +134,11 @@ SURVIVOR_LOOSE = {
     "min_turnover": 0.5,
     "min_swing": 6,
 }
+
+# Survivor v2 (from --research, Dec 29 2026): loose rules, but Solana only and
+# 7+ days old; sell at +30% or 6h. On past data: +3.2%/trade (n=56) — picked
+# after looking, so it must prove itself on NEW coins (30+ trades) first.
+SURVIVOR_V2 = dict(SURVIVOR_LOOSE, min_age_hours=7 * 24, chains=["solana"])
 
 # Print "why survivors were rejected" every N scans (console only; 0 = off)
 SURVIVOR_REJECT_SUMMARY_SCANS = 20
@@ -175,6 +181,7 @@ DAILY_STATE_FILE = "daily_state.json"
 # Dec 2026 (n=13): "+20% or 6h" +11.0%/trade beat "+30% or 1h" -3.1%. Survivor coins move slowly.
 SELL_PLANS = {
     "survivor": {"take_profit": 20, "max_hours": 6},
+    "survivor_v2": {"take_profit": 30, "max_hours": 6},
     "wallets": {"take_profit": 20, "max_hours": 6},
 }
 
