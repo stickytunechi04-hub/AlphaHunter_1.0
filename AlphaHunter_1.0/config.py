@@ -227,8 +227,8 @@ PUBLIC_ANALYTICS_TOKEN = None
 
 # ---- Real-money journal (python main.py --bought / --sold / --trades) ----
 REAL_TRADES_FILE = "real_trades.json"
-REAL_LOSS_LIMIT = 100              # $: new buys are refused once real losses reach this
-REAL_MAX_STAKE = 20                # $ per trade agreed for the first real trades (warning only)
+REAL_LOSS_LIMIT = 10               # $: learning mode (Dec 30 2026): buys refused once real losses reach this
+REAL_MAX_STAKE = 3                 # $ per trade in learning mode (warning only)
 
 # ---- Phone app (python main.py --phone-setup; PIN lives in .env as PHONE_PIN) ----
 PHONE_PORT = 8060
