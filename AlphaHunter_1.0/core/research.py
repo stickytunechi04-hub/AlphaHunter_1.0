@@ -158,6 +158,22 @@ def report(history_file=None, now=None):
     out.append(line("first time", summarize(first), base))
     out.append(line("repeat", summarize(again), base))
 
+    # other sell targets on the same coins (+10% is recorded for every alert)
+    out.append("")
+    out.append("▸ sell target test (sell at +X%, else at 6h)")
+    al = [r for r in alerts if r.get("strategy") in ("survivor", "survivor_loose")]
+    groups = [("Survivor", [r for r in al if r.get("strategy") == "survivor"]),
+              ("Surv+loose", al),
+              ("Solana only", [r for r in al if r.get("chain") == "solana"]),
+              ("Solana, 7d+ old", [r for r in al if r.get("chain") == "solana"
+                                   and (details(r)["age_days"] or 0) >= 7])]
+    for name, recs in groups:
+        parts = []
+        for tp in (10, 20, 30):
+            sm = summarize(results(tracker, recs, plan={"take_profit": tp, "max_hours": PLAN["max_hours"]}))
+            parts.append(f"+{tp}%: " + (f"{sm['avg']:+.1f}% (n={sm['n']}, win {sm['win']:.0%})" if sm else "–"))
+        out.append(f"   {name:<16} " + " · ".join(parts))
+
     out += ["", "⬆/⬇ = at least 3 points better/worse than average with n ≥ 10.",
             "Small groups are mostly luck — paste this to Claude and we'll judge together."]
     return "\n".join(out)
