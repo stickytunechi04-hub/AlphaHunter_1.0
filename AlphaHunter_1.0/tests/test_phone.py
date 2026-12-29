@@ -86,6 +86,16 @@ class TestPhoneApp(unittest.TestCase):
                            headers={"Origin": "http://evil.example"})
         self.assertEqual(s, 403)
 
+    def test_check_text(self):
+        bad = phone.check_text("hello")
+        self.assertFalse(bad["ok"])
+        good = phone.check_text("So11111111111111111111111111111111111111112",
+                                check=lambda a: "🔎 <b>SOL</b> &amp; friends")
+        self.assertEqual(good["msg"], "🔎 SOL & friends")
+        _, cookie = self.login()
+        s, b, _ = self.req("/api/check", {"address": "nope"}, cookie=cookie)
+        self.assertFalse(json.loads(b)["ok"])
+
     def test_helpers(self):
         self.assertTrue(phone.is_private("192.168.1.5"))
         self.assertTrue(phone.is_private("::ffff:10.0.0.2"))

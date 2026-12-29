@@ -60,6 +60,15 @@
  <div class="msg" id="bMsg"></div>
 </div>
 
+<div class="card"><h2>🔎 Check a coin</h2>
+ <div class="muted small">Paste any coin address to see the bot's safety report. Checking is not a buy signal.</div>
+ <div class="form" style="grid-template-columns:1fr">
+  <input id="cAddr" placeholder="Coin address" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <button class="primary" style="grid-column:auto" onclick="check()" id="cBtn">Check</button>
+ </div>
+ <div class="msg" id="cMsg"></div>
+</div>
+
 <div class="card" id="alerts"><h2>🔔 Latest Survivor alerts</h2><div class="muted">Loading…</div></div>
 
 <p class="muted small" style="text-align:center">Paper results until proven · this app never trades for you<br>
@@ -183,6 +192,12 @@ async function del(id) {
   if (!confirm('Delete trade #' + id + '? Only do this if it was logged by mistake (no real buy).')) return;
   const d = await post('/api/delete', {trade: String(id)});
   alert(d.msg); load();
+}
+async function check() {
+  const a = $('cAddr').value.trim(); if (!a) return;
+  $('cBtn').disabled = true; $('cMsg').textContent = 'Checking… (takes a few seconds)';
+  const d = await post('/api/check', {address: a});
+  $('cMsg').textContent = d.msg; $('cBtn').disabled = false;
 }
 async function logout() { await post('/logout', {}); location.reload(); }
 

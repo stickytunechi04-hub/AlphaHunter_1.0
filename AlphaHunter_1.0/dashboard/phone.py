@@ -102,6 +102,23 @@ def app_data(history_file, wallet_file, journal_path, info=None, now=None):
             "bot": bot, "survivor": survivor, "recent": recent, "journal": journal}
 
 
+def check_text(address, check=None):
+    """Bot's safety report for any coin address, as plain text for the phone."""
+
+    import html as _html
+    import re
+    from alerts.coincheck import looks_like_address, check_coin, format_report
+
+    if not looks_like_address(address):
+        return {"ok": False, "msg": "❌ That doesn't look like a coin address. Copy it from Phantom (⋯ → copy address)."}
+    try:
+        text = (check or (lambda a: format_report(check_coin(a))))(address)
+    except Exception as error:
+        return {"ok": False, "msg": f"❌ Check failed: {error}"}
+    plain = _html.unescape(re.sub(r"<[^>]+>", "", text))
+    return {"ok": True, "msg": plain}
+
+
 # -- web server -------------------------------------------------------------
 
 class PhoneHandler(BaseHTTPRequestHandler):
@@ -222,8 +239,11 @@ class PhoneHandler(BaseHTTPRequestHandler):
         if not self._authed():
             return self._send({"ok": False, "msg": "Please log in again."}, status=401)
 
-        from core.journal import Journal
         body = self._body()
+        if path == "/api/check":
+            return self._send(check_text(str(body.get("address", "")).strip()))
+
+        from core.journal import Journal
         journal = Journal(path=self.journal_path)
         if path == "/api/buy":
             ok, msg = journal.buy(str(body.get("symbol", "")).strip(), body.get("dollars"))
