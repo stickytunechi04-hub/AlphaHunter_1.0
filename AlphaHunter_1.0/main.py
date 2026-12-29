@@ -464,6 +464,8 @@ def main():
                         help="log a REAL sell: trade number (or symbol) and dollars received")
     parser.add_argument("--delete-trade", metavar="TRADE",
                         help="remove a mistaken journal entry by its number")
+    parser.add_argument("--research", action="store_true",
+                        help="split Survivor results by coin details to find better rules")
     parser.add_argument("--trades", action="store_true",
                         help="show your real-money trades, profit and loss limit")
     parser.add_argument("--phone-setup", action="store_true",
@@ -510,6 +512,11 @@ def main():
         if args.delete_trade:
             print("\n" + journal.delete(args.delete_trade)[1])
         print("\n" + journal.report())
+        return
+
+    if args.research:
+        from core.research import report
+        print("\n" + report())
         return
 
     if args.phone_setup:
