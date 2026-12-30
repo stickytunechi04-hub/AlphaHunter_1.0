@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0e14"><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg">
+<title>AlphaHunter</title>
+<style>
+ body{margin:0;background:#0b0e14;color:#e6eaf2;font:16px/1.4 system-ui,Roboto,sans-serif;display:grid;place-items:center;min-height:100vh}
+ .box{width:min(340px,90vw);text-align:center}
+ img{width:72px;height:72px;border-radius:18px}
+ h1{font-size:22px;margin:14px 0 4px} p{color:#8b95a8;margin:0 0 20px}
+ input{width:100%;box-sizing:border-box;font-size:28px;letter-spacing:8px;text-align:center;padding:14px;border-radius:14px;border:1px solid #232b3b;background:#121722;color:#e6eaf2}
+ button{margin-top:14px;width:100%;padding:15px;border:0;border-radius:14px;background:#a98bff;color:#0b0e14;font-size:18px;font-weight:700}
+ .err{color:#ff5d6c;min-height:22px;margin-top:12px}
+</style></head><body>
+<form class="box" id="f">
+ <img src="/icon.svg" alt=""><h1>AlphaHunter</h1><p>Enter your PIN</p>
+ <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" autofocus>
+ <button>Unlock</button><div class="err" id="err"></div>
+</form>
+<script>
+document.getElementById('f').onsubmit = async e => {
+  e.preventDefault();
+  const r = await fetch('/login', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({pin: document.getElementById('pin').value})});
+  const d = await r.json().catch(() => ({}));
+  if (d.ok) location.reload(); else document.getElementById('err').textContent = d.msg || 'Error';
+};
+</script></body></html>

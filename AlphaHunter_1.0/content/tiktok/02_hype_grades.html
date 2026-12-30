@@ -1,0 +1,68 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#07090f;font-family:"DejaVu Sans",sans-serif;color:#eef2ff}
+#bg{position:absolute;inset:0;background:radial-gradient(1200px 900px at 50% 30%,#1b1440 0%,#07090f 60%)}
+#grid{position:absolute;inset:0;opacity:.12;background-image:linear-gradient(#5b6cff 1px,transparent 1px),linear-gradient(90deg,#5b6cff 1px,transparent 1px);background-size:90px 90px}
+#bar{position:absolute;top:60px;left:60px;right:60px;height:10px;border-radius:9px;background:#1d2236;overflow:hidden}
+#bar i{display:block;height:100%;background:linear-gradient(90deg,#8b5cf6,#3b82f6)}
+.s{position:absolute;left:0;right:0;top:0;height:1520px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 80px}
+.big{font-size:250px;font-weight:bold;line-height:1}
+.h{font-size:76px;font-weight:bold;line-height:1.15}
+.m{font-size:54px;line-height:1.3;color:#c9d1ee}
+.red{color:#ff4d5e}.green{color:#34d399}.violet{color:#a78bfa}
+.card{background:#111627;border:3px solid #2a3150;border-radius:44px;padding:60px;width:900px;box-shadow:0 30px 80px #0009}
+.term{font-family:"DejaVu Sans Mono",monospace;font-size:36px;text-align:left;line-height:1.7;width:920px;background:#0b0f1a;border:3px solid #232a45;border-radius:30px;padding:40px;height:760px;overflow:hidden}
+.flagnum{font-size:44px;color:#ff4d5e;font-weight:bold;letter-spacing:4px}
+.pill{display:inline-block;padding:18px 40px;border-radius:99px;font-size:46px;font-weight:bold}
+</style></head><body><div id="bg"></div><div id="grid"></div><div id="bar"><i id="prog"></i></div><div id="root"></div>
+<script>
+const T = 31;
+const ease = x => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 3);
+const fade = (t, a, b, f = .35) => Math.min(ease((t - a) / f), ease((b - t) / f));
+const pop = (t, a) => { const e = ease((t - a) / .45); return `opacity:${e};transform:translateY(${(1 - e) * 60}px) scale(${.92 + .08 * e})`; };
+const grades = [["B", -39, 206], ["B+", -50, 76], ["A", -64, 48], ["A+", -88, 10]];
+const chip = (g, c) => `<span style="display:inline-block;margin:0 12px;padding:14px 34px;border-radius:22px;font-size:64px;font-weight:bold;background:${c}22;color:${c};border:3px solid ${c}">${g}</span>`;
+function render(t) {
+  document.getElementById('prog').style.width = (t / T * 100) + '%';
+  let h = '';
+  let o = fade(t, 0, 4.4, .25);
+  if (o > 0) h += `<div class="s" style="opacity:${o}"><div class="h" style="${pop(t, 0)}">My bot gave these coins<br>its <span class="green">HIGHEST</span> rating…</div>
+     <div style="height:60px"></div><div style="${pop(t, .5)}">${chip('A+', '#34d399')}</div>
+     <div style="height:90px"></div><div class="h red" style="font-size:110px;${pop(t, 2.0)}">They did the<br>WORST 📉</div></div>`;
+  o = fade(t, 4.4, 8.6);
+  if (o > 0) h += `<div class="s" style="opacity:${o}"><div class="h" style="${pop(t, 4.5)}">It graded brand-new coins<br>on <span class="violet">hype</span>:</div>
+     <div class="m" style="margin-top:40px;${pop(t, 5.0)}">trading volume · buyers · price momentum</div>
+     <div style="height:80px"></div><div style="${pop(t, 5.8)}">${chip('B', '#94a3b8')}${chip('B+', '#a78bfa')}${chip('A', '#60a5fa')}${chip('A+', '#34d399')}</div>
+     <div class="m" style="margin-top:60px;${pop(t, 6.6)}">Higher grade = more hype</div></div>`;
+  o = fade(t, 8.6, 19.2);
+  if (o > 0) {
+    let bars = '';
+    grades.forEach((g, i) => {
+      const a = 10.0 + i * 1.7, e = ease((t - a) / .9), w = Math.abs(g[1]) / 100 * 560 * e;
+      bars += `<div style="display:flex;align-items:center;margin:34px 0;opacity:${ease((t - a + .2) / .3)}">
+        <div style="width:150px;font-size:60px;font-weight:bold;text-align:left">${g[0]}</div>
+        <div style="width:580px;height:96px;background:#161b2e;border-radius:0 18px 18px 0;position:relative">
+          <div style="width:${w}px;height:100%;background:#ff4d5e;border-radius:0 18px 18px 0"></div></div>
+        <div style="width:190px;font-size:58px;font-weight:bold;text-align:right">${Math.round(g[1] * e)}%</div></div>
+        <div style="font-size:32px;color:#8a93b5;text-align:left;margin:-26px 0 0 150px;opacity:${e}">${g[2]} coins</div>`;
+    });
+    h += `<div class="s" style="opacity:${o}"><div class="h" style="${pop(t, 8.7)}">Average price change<br>24 hours later</div>
+      <div style="height:50px"></div><div style="width:920px">${bars}</div>
+      <div class="m" style="margin-top:50px;opacity:${ease((t - 17.0) / .5)}">The <b class="red">hotter</b> it looked, the <b class="red">harder</b> it fell.</div></div>`;
+  }
+  o = fade(t, 19.2, 24.6);
+  if (o > 0) h += `<div class="s" style="opacity:${o}"><div class="h" style="${pop(t, 19.3)}">Why?</div><div style="height:50px"></div>
+     <div class="card" style="${pop(t, 19.8)}"><div style="font-size:150px">🏃‍♂️💨</div>
+     <div class="h" style="font-size:62px;margin:30px 0">Hype attracts the<br><span class="red">fastest sellers</span></div>
+     <div class="m">The first wallets in sell to everyone who arrives late. The more hype, the more late buyers to sell to.</div></div></div>`;
+  o = fade(t, 24.6, 29);
+  if (o > 0) h += `<div class="s" style="opacity:${o}"><div class="big" style="font-size:180px;${pop(t, 24.7)}">Hot <span class="red">≠</span> safe</div>
+     <div style="height:90px"></div><div class="pill" style="background:#2b0f14;color:#ff8a95;border:3px solid #6b1f2a;${pop(t, 25.6)}">🚩 Hype is not a safety check</div>
+     <div class="m" style="margin-top:60px;${pop(t, 26.4)}">So I changed my bot to stop<br>chasing brand-new coins.</div></div>`;
+  o = fade(t, 29, 31.5);
+  if (o > 0) h += `<div class="s" style="opacity:${o}"><div class="h" style="${pop(t, 29.1)}">Follow for more<br><span class="violet">honest bot data</span></div>
+     <div style="height:80px"></div><div class="m" style="font-size:40px;color:#8a93b5;${pop(t, 29.4)}">Education only · Not financial advice</div></div>`;
+  document.getElementById('root').innerHTML = h;
+}
+render(0);
+</script></body></html>

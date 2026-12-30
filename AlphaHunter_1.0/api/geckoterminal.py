@@ -1,0 +1,124 @@
+"""
+=========================================
+GeckoTerminal discovery (free, no key)
+=========================================
+
+Trending pools per network include OLDER coins that are moving,
+unlike DexScreener's feeds which are mostly brand-new launches.
+We only take token addresses from here; market data still comes
+from DexScreener so every coin is normalized the same way.
+
+  GET https://api.geckoterminal.com/api/v2/networks/{network}/trending_pools
+  pool.relationships.base_token.data.id == "<network>_<token address>"
+"""
+
+import time
+
+import requests
+
+from config import (REQUEST_TIMEOUT, GECKO_NETWORKS, GECKO_REFRESH_SECONDS,
+                    GECKO_TRENDING_PAGES, GECKO_TOP_POOL_PAGES)
+
+URL = "https://api.geckoterminal.com/api/v2/networks/{}/trending_pools"
+TOP_URL = "https://api.geckoterminal.com/api/v2/networks/{}/pools?sort=h24_volume_usd_desc"
+
+
+def source_urls(networks=None):
+    """Every list we read: trending pages, then busiest-by-volume pages, per network."""
+
+    urls = []
+    for network in networks or GECKO_NETWORKS:
+        for page in range(1, GECKO_TRENDING_PAGES + 1):
+            urls.append(URL.format(network) + ("" if page == 1 else f"?page={page}"))
+        for page in range(1, GECKO_TOP_POOL_PAGES + 1):
+            urls.append(TOP_URL.format(network) + ("" if page == 1 else f"&page={page}"))
+    return urls
+
+_lists = {}        # url -> {"time": fetched at, "addresses": [...], "retry": time}
+_errors = {}       # last error kind per url, for the console line
+
+
+def token_address(pool):
+    """Extract the base token address from a GeckoTerminal pool object."""
+
+    try:
+        token_id = pool["relationships"]["base_token"]["data"]["id"]
+    except (KeyError, TypeError):
+        return None
+
+    if not isinstance(token_id, str) or "_" not in token_id:
+        return None
+
+    return token_id.split("_", 1)[1] or None
+
+
+def _error_kind(error):
+
+    response = getattr(error, "response", None)
+    if response is not None and getattr(response, "status_code", None):
+        return str(response.status_code)
+    return error.__class__.__name__
+
+
+def trending_addresses(now=None, get=None, per_call=None):
+    """Token addresses from trending + top pools on GECKO_NETWORKS.
+
+    Spread out to avoid rate limits: each call refreshes at most `per_call`
+    stale lists (oldest first); failed lists are retried a minute later.
+    Returns every address currently known from all lists."""
+
+    from config import GECKO_LISTS_PER_SCAN
+
+    now = time.time() if now is None else now
+    get = get or requests.get
+    per_call = GECKO_LISTS_PER_SCAN if per_call is None else per_call
+    urls = source_urls()
+
+    stale = [u for u in urls
+             if now - _lists.get(u, {}).get("time", float("-inf")) >= GECKO_REFRESH_SECONDS
+             and now >= _lists.get(u, {}).get("retry", float("-inf"))]
+    stale.sort(key=lambda u: _lists.get(u, {}).get("time", float("-inf")))
+
+    from api.gecko_limit import limiter, is_rate_limited
+
+    fetched = 0
+    for url in stale[:per_call]:
+        if not limiter.take(now):
+            break
+        entry = _lists.setdefault(url, {"addresses": []})
+        try:
+            response = get(url, timeout=REQUEST_TIMEOUT, headers={"Accept": "application/json"})
+            response.raise_for_status()
+            pools = response.json().get("data") or []
+        except Exception as error:
+            _errors[url] = _error_kind(error)
+            entry["retry"] = now + 60
+            if is_rate_limited(error):
+                limiter.cooldown(now)
+                break
+            continue
+        found = []
+        for pool in pools:
+            address = token_address(pool)
+            if address and address not in found:
+                found.append(address)
+        entry.update(time=now, addresses=found, retry=float("-inf"))
+        _errors.pop(url, None)
+        fetched += 1
+
+    addresses = []
+    for url in urls:
+        for address in _lists.get(url, {}).get("addresses", []):
+            if address not in addresses:
+                addresses.append(address)
+
+    ok = sum(1 for u in urls if _lists.get(u, {}).get("addresses"))
+    line = f"GeckoTerminal trending + top pools: {len(addresses)} tokens from {ok}/{len(urls)} lists"
+    if _errors:
+        kinds = {}
+        for kind in _errors.values():
+            kinds[kind] = kinds.get(kind, 0) + 1
+        line += " (retrying: " + ", ".join(f"{n}× {k}" for k, n in kinds.items()) + ")"
+    print(line)
+
+    return addresses

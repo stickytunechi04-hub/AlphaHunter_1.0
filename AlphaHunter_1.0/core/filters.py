@@ -4,6 +4,8 @@ AlphaHunter Quality Filter
 =========================================
 """
 
+from config import MIN_LIQUIDITY, MIN_VOLUME, MIN_FDV
+
 
 class QualityFilter:
 
@@ -12,15 +14,15 @@ class QualityFilter:
         reasons = []
 
         # Liquidity
-        if coin["liquidity"] < 10000:
+        if coin["liquidity"] < MIN_LIQUIDITY:
             reasons.append("Low Liquidity")
 
         # Volume
-        if coin["volume"] < 25000:
+        if coin["volume"] < MIN_VOLUME:
             reasons.append("Low Volume")
 
         # FDV
-        if coin["fdv"] < 25000:
+        if coin["fdv"] < MIN_FDV:
             reasons.append("Low FDV")
 
         if reasons:

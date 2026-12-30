@@ -15,3 +15,13 @@ Thumbs.db
 
 # VS Code
 .vscode/
+# AlphaHunter runtime state
+alert_state.json
+alert_history.json
+blocked_tokens.json
+alphahunter.lock
+wallet_book.json
+daily_state.json
+publish_state.json
+real_trades.json
+site/

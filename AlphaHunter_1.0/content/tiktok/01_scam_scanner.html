@@ -1,0 +1,77 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#07090f;font-family:"DejaVu Sans",sans-serif;color:#eef2ff}
+#bg{position:absolute;inset:0;background:radial-gradient(1200px 900px at 50% 30%,#1b1440 0%,#07090f 60%)}
+#grid{position:absolute;inset:0;opacity:.12;background-image:linear-gradient(#5b6cff 1px,transparent 1px),linear-gradient(90deg,#5b6cff 1px,transparent 1px);background-size:90px 90px}
+#bar{position:absolute;top:60px;left:60px;right:60px;height:10px;border-radius:9px;background:#1d2236;overflow:hidden}
+#bar i{display:block;height:100%;background:linear-gradient(90deg,#8b5cf6,#3b82f6)}
+.s{position:absolute;left:0;right:0;top:0;height:1520px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 80px}
+.big{font-size:250px;font-weight:bold;line-height:1}
+.h{font-size:76px;font-weight:bold;line-height:1.15}
+.m{font-size:54px;line-height:1.3;color:#c9d1ee}
+.red{color:#ff4d5e}.green{color:#34d399}.violet{color:#a78bfa}
+.card{background:#111627;border:3px solid #2a3150;border-radius:44px;padding:60px;width:900px;box-shadow:0 30px 80px #0009}
+.term{font-family:"DejaVu Sans Mono",monospace;font-size:36px;text-align:left;line-height:1.7;width:920px;background:#0b0f1a;border:3px solid #232a45;border-radius:30px;padding:40px;height:760px;overflow:hidden}
+.flagnum{font-size:44px;color:#ff4d5e;font-weight:bold;letter-spacing:4px}
+.pill{display:inline-block;padding:18px 40px;border-radius:99px;font-size:46px;font-weight:bold}
+</style></head><body><div id="bg"></div><div id="grid"></div><div id="bar"><i id="prog"></i></div><div id="root"></div>
+<script>
+const T = 31;
+const ease = x => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 3);
+const fade = (t, a, b, f = .35) => Math.min(ease((t - a) / f), ease((b - t) / f));
+const pop = (t, a) => { const e = ease((t - a) / .45); return `opacity:${e};transform:translateY(${(1 - e) * 60}px) scale(${.92 + .08 * e})`; };
+const flags = [
+  ["🧑‍🤝‍🧑", "Insiders hold 40%", "A few wallets own a huge share. They can dump on everyone at once."],
+  ["🖨️", "Dev can print coins", "The creator can make more tokens anytime and shrink your share."],
+  ["👯", "Copycat name", "5 coins with the same name. Most of them are fakes riding the hype."],
+  ["🔓", "Pool unlocked", "The creator can pull the money out of the pool. That's a rug pull."],
+];
+const lines = ["scanning new coins…", "COIN_A  ⛔ insiders hold 44%", "COIN_B  ⛔ dev can print tokens", "COIN_C  ⛔ copycat name (5 tokens)",
+  "COIN_D  ⛔ pool unlocked 100%", "COIN_E  ⛔ creator rugged before", "COIN_F  ✅ no red flags found", "COIN_G  ⛔ top-10 wallets hold 89%",
+  "COIN_H  ⛔ dumping −21%", "COIN_I  ⛔ insiders hold 61%", "COIN_J  ⛔ copycat name (3 tokens)"];
+function render(t) {
+  document.getElementById('prog').style.width = (t / T * 100) + '%';
+  let h = '';
+  // 1 hook 0-4.6
+  let o = fade(t, 0, 4.6, .25);
+  if (o > 0) {
+    const n = Math.round(342 * ease((t - .2) / 1.2));
+    const d = Math.round(170 * ease((t - 2.0) / 1.0));
+    h += `<div class="s" style="opacity:${o}"><div class="m" style="${pop(t, 0)}">I tracked</div>
+      <div class="big violet" style="${pop(t, .1)}">${n}</div><div class="h" style="${pop(t, .3)}">brand-new meme coins</div>
+      <div style="height:90px"></div><div class="big red" style="${pop(t, 1.9)}">${d}</div>
+      <div class="h" style="${pop(t, 2.1)}">were dead within<br>24 hours 💀</div></div>`;
+  }
+  // 2 scanner 4.6-9.6
+  o = fade(t, 4.6, 9.6);
+  if (o > 0) {
+    const k = Math.floor((t - 5.2) / .38);
+    const shown = lines.slice(0, Math.max(0, Math.min(lines.length, k + 1)))
+      .map(l => `<div style="color:${l.includes('✅') ? '#34d399' : l.includes('⛔') ? '#ff8a95' : '#8ea0d6'}">${l}</div>`).join('');
+    h += `<div class="s" style="opacity:${o}"><div class="h" style="${pop(t, 4.7)}">So I built a<br><span class="violet">scam scanner</span> 🔎</div>
+      <div style="height:70px"></div><div class="term" style="${pop(t, 5.0)}">${shown}<span style="opacity:${Math.floor(t * 3) % 2}">▌</span></div></div>`;
+  }
+  // 3 intro flags 9.6-11.6
+  o = fade(t, 9.6, 11.6);
+  if (o > 0) h += `<div class="s" style="opacity:${o}"><div class="h" style="${pop(t, 9.7)}">The red flags<br>it finds most:</div>
+      <div style="font-size:200px;margin-top:60px;${pop(t, 10.0)}">🚩</div></div>`;
+  // 4 flags 11.6-25.6 (3.5s each)
+  flags.forEach((f, i) => {
+    const a = 11.6 + i * 3.5, oo = fade(t, a, a + 3.5);
+    if (oo > 0) h += `<div class="s" style="opacity:${oo}"><div class="flagnum" style="${pop(t, a)}">RED FLAG ${i + 1} / 4</div>
+      <div style="height:50px"></div><div class="card" style="${pop(t, a + .15)}"><div style="font-size:170px">${f[0]}</div>
+      <div class="h red" style="margin:30px 0">${f[1]}</div><div class="m">${f[2]}</div></div></div>`;
+  });
+  // 5 lesson 25.6-29
+  o = fade(t, 25.6, 29);
+  if (o > 0) h += `<div class="s" style="opacity:${o}"><div class="h" style="${pop(t, 25.7)}">Trending + hype<br>usually means</div>
+      <div class="h red" style="margin-top:30px;${pop(t, 26.2)}">early wallets are leaving.</div><div style="height:90px"></div>
+      <div class="pill" style="background:#0f2b22;color:#34d399;border:3px solid #1f6b52;${pop(t, 27.0)}">✅ Check before you trust</div></div>`;
+  // 6 outro 29-31
+  o = fade(t, 29, 31.5);
+  if (o > 0) h += `<div class="s" style="opacity:${o}"><div class="h" style="${pop(t, 29.1)}">Follow for more<br><span class="violet">scam breakdowns</span></div>
+      <div style="height:80px"></div><div class="m" style="font-size:40px;color:#8a93b5;${pop(t, 29.4)}">Education only · Not financial advice</div></div>`;
+  document.getElementById('root').innerHTML = h;
+}
+render(0);
+</script></body></html>

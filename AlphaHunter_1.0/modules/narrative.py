@@ -29,10 +29,8 @@ class NarrativeEngine:
         if coin.get("image"):
             score += 2
 
-        # Paid boosts
-        boosts = coin.get("boosts", 0)
-
-        if boosts > 0:
-            score += 5
+        # Paid boosts: small credit only (anyone can pay)
+        if coin.get("boosts", 0) > 0:
+            score += 2
 
         return min(score, 20)
