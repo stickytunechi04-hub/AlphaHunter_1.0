@@ -1,7 +1,79 @@
 # AlphaHunter 1.0
 
-Scans new DexScreener tokens, scores them with 10 intelligence engines,
-and sends **live Telegram alerts** for the strongest setups.
+A meme-coin scanner that watches new and older DEX coins 24/7, blocks scams
+(rug check, honeypot check, copycat names), sends alerts to your phone, and
+**tracks every alert honestly** so you can see whether a strategy really makes
+money before risking any.
+
+> ⚠ Not financial advice. Most meme coins lose money. This bot is a research and
+> safety tool; no strategy here is proven profitable yet.
+
+## Where it stands (Dec 2026)
+
+| Strategy | What | Result so far (after 3% costs) |
+|---|---|---|
+| 🏛 **Survivor** | coins 3+ days old, climbing calmly with real buyers | ≈ break-even (+0.7%/trade, n=33): **learning mode only** ($3 trades, $10 loss limit) |
+| 🏛2 **Survivor v2** | Solana only, 7+ days old, sell +30% / 6h | silent paper test, needs 30 trades |
+| 🏛~ Survivor-loose | relaxed Survivor rules | silent, losing (−3.3%) |
+| 🚀 Launch | brand-new coins | silent, losing badly (−7%; half die within 24h) |
+| 👛 Wallets / one wallet | copy "smart" wallets | silent, losing |
+
+**The rule:** real money only grows when a strategy stays ✅ profitable after costs
+over **30+ trades**. Check weekly with `--scorecard` and `--research`.
+
+## Everyday use
+
+| Do this | Command |
+|---|---|
+| Start the bot (auto-restarts on crash) | double-click `start_alphahunter.bat` (or `python main.py --watch`) |
+| Results of every strategy | `python main.py --scorecard` |
+| Which coin details / buy timing / sell targets work | `python main.py --research` |
+| Check any coin for scam signs | `python main.py --check-coin ADDRESS` (or 🔎 in the phone app) |
+| Log a real trade | `python main.py --bought SYMBOL 3` · `--sold TRADE 3.40` · `--trades` · `--delete-trade N` |
+| Phone app setup / show PIN again | `python main.py --phone-setup` |
+| Phone alerts setup (ntfy) | `python main.py --ntfy-setup` |
+| Dashboard on the PC | `python main.py --dashboard` |
+| Run the tests | `python -m pytest -q` |
+
+Update the bot on the PC:
+
+```bash
+cd C:\Users\HP\AlphaHunter_live\AlphaHunter_1.0
+taskkill /IM python.exe /F
+git pull origin claude/stoic-hamilton-iylarh
+Start-Process .\start_alphahunter.bat
+```
+
+## 📱 Phone app
+
+While the bot runs, a private phone app is served on your Wi-Fi/hotspot
+(`http://PC-IP:8060`, PIN-protected, home network only; new address links are sent
+through ntfy when the PC's IP changes). It shows: bot status, Survivor and v2 results,
+latest Survivor alerts (Copy / Buy buttons), 🔎 **Check a coin**, your real-trade
+journal with sell-by times, and the 📋 trading rules. Real trades are stored in
+`real_trades.json` (never committed); new buys are refused once losses reach
+`REAL_LOSS_LIMIT`.
+
+## 🔔 Alerts
+
+Phone alerts go through the free **ntfy** app (`NTFY_TOPIC` in `.env`, keep the topic
+private). Telegram also works if a bot token is set. Only 🏛 Survivor alerts are sent;
+everything else is tracked silently. 🎯 "+50% since alert" messages are for people
+who already bought. **They are not buy signals.**
+
+## 🔬 Research (`--research`)
+
+Splits Survivor + Survivor-loose results by chain, 1h/24h rise, liquidity, market cap,
+buy ratio, trades, turnover, age, hour and score; compares sell targets (+10/20/30%);
+and replays the 5-minute price path to test **buy timing** (buy at the alert, on a
+−5/−10/−20% dip, or after a +5% confirmation). Groups under 10 trades are mostly luck.
+Findings so far: Solana and older coins do a bit better; waiting for a dip helps a
+little; nothing is clearly profitable yet.
+
+## 🎬 TikTok content
+
+`content/tiktok/` holds the short scam-awareness videos made from the bot's data,
+plus their HTML sources and `render.js` to re-render them (see its README).
 
 ## Strategies
 
@@ -32,7 +104,7 @@ Getting the Telegram values:
 ## Run live alerts
 
 ```bash
-python main.py --watch              # scans every 30s, alerts to Telegram
+python main.py --watch              # scans every 30s, alerts to ntfy / Telegram
 python main.py --watch --dry-run    # same, but prints alerts instead
 python main.py --watch --mode aggressive   # many more alerts
 python main.py --watch --interval 120
@@ -156,8 +228,8 @@ commands are read-only.
 - **/check ADDRESS** in Telegram (or just paste an address), or `python main.py --check-coin ADDRESS`:
   rug/honeypot check, insiders, top holders, copycat names, liquidity, age, earlier blocks,
   Survivor fit → 🔴 HIGH RISK / 🟡 CAUTION / 🟢 no red flags found (never "safe").
-- **Sell plan** (`SELL_PLANS`): Survivor alerts say "sell at +30% or after 1h"; Telegram
-  pings when the target is hit, or at 1h if it wasn't.
+- **Sell plan** (`SELL_PLANS`): Survivor alerts say "sell at +20% or after 6h"; you get a
+  message when the target is hit, or at 6h if it wasn't. (Survivor v2 tests +30% / 6h.)
 - **Daily summary** at `DAILY_SUMMARY_HOUR` (21:00 PC time): today's signals and progress to proven.
 - **Public results page**: `python main.py --export-site` → `site/index.html`, one file with
   every result baked in. Upload the `site` folder to app.netlify.com/drop (free).
