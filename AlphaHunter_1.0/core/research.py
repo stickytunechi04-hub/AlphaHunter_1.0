@@ -91,6 +91,40 @@ def results(tracker, records, plan=PLAN, cost=TRADE_COST_PCT):
     return out
 
 
+def timed_entry(r, kind, level, window_h=6, tp=20, hold_h=6, cost=TRADE_COST_PCT):
+    """Wait for a better moment to buy, using the recorded 5-minute price path.
+
+    kind "dip":     buy once the price is `level`% BELOW the alert price (within window_h)
+    kind "confirm": buy once the price is `level`% ABOVE it, at least 30 min after the alert
+    Then sell at +tp% from OUR buy price, else hold_h hours after buying.
+    -> % result after costs, None if never bought, "?" if the path is too short to know."""
+
+    path = sorted(r.get("path") or [])
+    if not path:
+        return "?"
+    entry = None
+    for i, (m, g) in enumerate(path):
+        if m > window_h * 60:
+            break
+        if (kind == "dip" and g <= -level) or (kind == "confirm" and m >= 30 and g >= level):
+            entry = (i, m, 1 + g / 100)
+            break
+    if entry is None:
+        return None if path[-1][0] >= window_h * 60 else "?"
+    i, m0, price0 = entry
+    last = None
+    for m, g in path[i + 1:]:
+        if m > m0 + hold_h * 60:
+            break
+        rel = ((1 + g / 100) / price0 - 1) * 100
+        if rel >= tp:
+            return tp - cost
+        last = (m, rel)
+    if path[-1][0] < m0 + hold_h * 60 - 30:      # tracking stopped early (rug / gone) -> unknown
+        return "?"
+    return (last[1] if last else 0.0) - cost
+
+
 def summarize(rows):
     if not rows:
         return None
@@ -173,6 +207,28 @@ def report(history_file=None, now=None):
             sm = summarize(results(tracker, recs, plan={"take_profit": tp, "max_hours": PLAN["max_hours"]}))
             parts.append(f"+{tp}%: " + (f"{sm['avg']:+.1f}% (n={sm['n']}, win {sm['win']:.0%})" if sm else "–"))
         out.append(f"   {name:<16} " + " · ".join(parts))
+
+    # buy-timing test: wait for a dip or a confirmation instead of buying at the alert
+    out.append("")
+    out.append("▸ buy-timing test (5-min price path; sell +20% from buy, else 6h after buying)")
+    sets = [("Survivor", "survivor"), ("Surv+loose", ("survivor", "survivor_loose")),
+            ("Survivor v2", "survivor_v2"), ("Launch", "launch")]
+    for name, strat in sets:
+        strat = (strat,) if isinstance(strat, str) else strat
+        recs = tracker.unique_trades([r for r in tracker.records
+                                      if tracker.is_alert(r) and r.get("strategy") in strat])
+        parts = []
+        for label_, kind, lvl in (("at alert", "dip", 0), ("dip -5%", "dip", 5), ("dip -10%", "dip", 10),
+                                  ("dip -20%", "dip", 20), ("up +5% after 30m", "confirm", 5)):
+            got = [timed_entry(r, kind, lvl) for r in recs]
+            vals = [v for v in got if isinstance(v, float)]
+            if vals:
+                parts.append(f"{label_}: {sum(vals) / len(vals):+.1f}% "
+                             f"(n={len(vals)}, win {sum(v > 0 for v in vals) / len(vals):.0%})")
+            else:
+                parts.append(f"{label_}: –")
+        out.append(f"   {name}")
+        out += [f"      {p}" for p in parts]
 
     out += ["", "⬆/⬇ = at least 3 points better/worse than average with n ≥ 10.",
             "Small groups are mostly luck — paste this to Claude and we'll judge together."]

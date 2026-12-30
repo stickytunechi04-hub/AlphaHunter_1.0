@@ -30,6 +30,16 @@ class TestResearch(unittest.TestCase):
         self.assertAlmostEqual(d["age_days"], 10, places=3)
         self.assertEqual(research.label(12, research.BUCKETS[1][1]), "10–20%")
 
+    def test_timed_entry(self):
+        r = {"path": [[5, -3], [10, -11], [60, 0], [120, -5], [500, -20]]}
+        # dip -10%: buy at 0.89, never +20% from there; sold at the last price within 6h (-5%)
+        self.assertAlmostEqual(research.timed_entry(r, "dip", 10, cost=0), (0.95 / 0.89 - 1) * 100, places=3)
+        r2 = {"path": [[5, -3], [10, -11], [40, 8], [400, 0]]}
+        self.assertEqual(research.timed_entry(r2, "dip", 10, cost=0), 20)        # 0.89 -> 1.08 = +21%
+        self.assertIsNone(research.timed_entry({"path": [[5, 1], [400, 2]]}, "dip", 10))
+        self.assertEqual(research.timed_entry({"path": [[5, -15], [30, -16]]}, "dip", 10), "?")
+        self.assertEqual(research.timed_entry({"path": []}, "dip", 10), "?")
+
     def test_empty(self):
         path = os.path.join(tempfile.mkdtemp(), "h.json")
         json.dump([], open(path, "w"))
