@@ -31,6 +31,7 @@ class TelegramNotifier:
 
         self.token = token or os.getenv("TELEGRAM_BOT_TOKEN") or os.getenv("BOT_TOKEN")
         self.chat_id = chat_id or os.getenv("TELEGRAM_CHAT_ID") or os.getenv("CHAT_ID")
+        self.rejected = False      # token refused (401/404): stop trying until restart
 
     @property
     def configured(self):
@@ -43,6 +44,9 @@ class TelegramNotifier:
             raise RuntimeError(
                 "Telegram not configured: set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID"
             )
+
+        if self.rejected:
+            return False
 
         payload = {
             "chat_id": self.chat_id,
@@ -72,6 +76,12 @@ class TelegramNotifier:
                 print(f"⚠ Telegram rate limit, waiting {wait}s")
                 time.sleep(wait)
                 continue
+
+            if response.status_code in (401, 404):      # bad / deleted bot token
+                self.rejected = True
+                print("❌ Telegram bot token rejected (bot deleted or token wrong). Telegram is OFF "
+                      "until you fix TELEGRAM_BOT_TOKEN in .env (or remove it). ntfy alerts still work.")
+                return False
 
             if response.status_code != 200:
                 print(f"❌ Telegram error {response.status_code}: {response.text[:200]}")

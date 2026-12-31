@@ -237,6 +237,11 @@ class CommandBot:
                     self.skip_old()
                 self.poll_once()
                 failures = 0
+            except requests.HTTPError as error:
+                if error.response is not None and error.response.status_code in (401, 404):
+                    return                     # bad token: stop polling (send() explains it once)
+                failures += 1
+                time.sleep(min(5 * failures, 60))
             except Exception:
                 failures += 1
                 time.sleep(min(5 * failures, 60))
