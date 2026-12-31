@@ -71,14 +71,17 @@ def _plan(name, returns, exact):
 
 
 def verdict(plan_list):
-    """status: testing / promising / proven / losing, judged on the best plan."""
+    """status: testing / promising / proven / breakeven / losing, judged on the best plan."""
 
     scored = [p for p in plan_list if p["n"] and p["exact"]]
     proven = [p for p in scored if p["n"] >= PROOF_N]
 
     if proven:
         best = max(proven, key=lambda p: p["avg"])
-        return ("proven" if best["avg"] > 0 else "losing"), best
+        from config import PROVEN_MIN_AVG
+        if best["avg"] >= PROVEN_MIN_AVG:
+            return "proven", best
+        return ("breakeven" if best["avg"] > 0 else "losing"), best
 
     if scored:
         best = max(scored, key=lambda p: p["avg"])

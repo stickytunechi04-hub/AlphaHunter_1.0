@@ -155,6 +155,9 @@ GECKO_COOLDOWN_SECONDS = 60     # after a 429, pause every GeckoTerminal call th
 
 # Exit simulator: estimated fees + slippage per round trip (buy + sell), in %
 TRADE_COST_PCT = 3.0
+# A strategy counts as PROVEN only above this average %/trade (after costs, n>=30).
+# Between 0 and this it is "break-even": too small to beat luck (Dec 2026 research).
+PROVEN_MIN_AVG = 3.0
 
 # Fast-sell test: for every alert, remember the FIRST time it reached each
 # gain level / each loss level (exact timing, no notifications). The scorecard

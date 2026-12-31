@@ -613,7 +613,10 @@ class OutcomeTracker:
                 best = (name, avg, len(returns))
 
         if best:
-            verdict = "✅ PROFITABLE so far" if best[1] > 0 else "❌ still losing"
+            from config import PROVEN_MIN_AVG
+            verdict = ("✅ PROFITABLE so far" if best[1] >= PROVEN_MIN_AVG else
+                       f"⚖ break-even — under +{PROVEN_MIN_AVG:g}%, too small to trust" if best[1] > 0 else
+                       "❌ still losing")
             lines.append(f"   Best (n≥30): {best[0]} {best[1]:+.1f}% per trade — {verdict}")
         else:
             lines.append("   Needs 30+ results before judging.")

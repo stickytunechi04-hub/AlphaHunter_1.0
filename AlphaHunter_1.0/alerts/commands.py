@@ -36,6 +36,7 @@ HELP = ("🤖 <b>AlphaHunter commands</b>\n"
         "🧪 Paper trading — not financial advice.")
 
 STATUS_WORDS = {"testing": "⏳ Testing", "promising": "🟡 Promising", "proven": "✅ Proven",
+                "breakeven": "⚖ Break-even (not proven)",
                 "losing": "❌ Losing"}
 
 

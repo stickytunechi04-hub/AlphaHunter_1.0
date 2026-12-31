@@ -108,6 +108,7 @@ function drawSurv() {
   const s = D.survivor;
   if (!s) { $('surv').innerHTML = '<h2>🏛 Survivor strategy</h2><div class="muted">No data yet</div>'; return; }
   const v = {proven: ['✅ PROFITABLE so far', 'green'], losing: ['❌ still losing', 'red'],
+             breakeven: ['⚖ break-even — not proven', 'amber'],
              promising: ['🟡 promising — needs ' + s.proof_n + ' results', 'amber'],
              testing: ['🧪 testing', 'muted']}[s.status] || ['?', 'muted'];
   const n = s.n || 0;

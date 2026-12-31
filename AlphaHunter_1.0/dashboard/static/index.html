@@ -59,6 +59,7 @@
   .badge.testing { background: rgba(90,169,255,.12); color: var(--blue); }
   .badge.promising { background: rgba(255,181,71,.13); color: var(--amber); }
   .badge.proven { background: rgba(47,210,122,.14); color: var(--green); }
+  .badge.breakeven { background: rgba(255,181,71,.13); color: var(--amber); }
   .badge.losing { background: rgba(255,93,108,.13); color: var(--red); }
   .big { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .muted { color: var(--muted); }
@@ -166,7 +167,7 @@
 <script>
 const S = { eqTable: false, data: null, strategy: "survivor", filter: "all", q: "", show: 50 };
 const NAMES = { survivor: "Survivor", wallets: "Smart Wallets", wallets_one: "One Smart Wallet", survivor_loose: "Survivor Loose", launch: "Launch" };
-const STATUS = { testing: "Testing", promising: "Promising", proven: "Proven", losing: "Losing" };
+const STATUS = { testing: "Testing", promising: "Promising", proven: "Proven", breakeven: "Break-even", losing: "Losing" };
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

@@ -43,6 +43,11 @@ class TestDashboardData(unittest.TestCase):
         self.assertEqual(d["totals"]["rugs_avoided"], 1)
         self.assertEqual(d["alerts"][0]["h24"], "GONE")
 
+    def test_small_edge_is_break_even_not_proven(self):
+        self.assertEqual(data.verdict([{"name": "x", "n": 33, "avg": 0.7, "exact": True}])[0], "breakeven")
+        self.assertEqual(data.verdict([{"name": "x", "n": 33, "avg": 3.5, "exact": True}])[0], "proven")
+        self.assertEqual(data.verdict([{"name": "x", "n": 33, "avg": -0.5, "exact": True}])[0], "losing")
+
     def test_estimated_plans_never_prove(self):
         plans = [{"name": "x", "n": 50, "avg": 10.0, "exact": False}]
         self.assertEqual(data.verdict(plans)[0], "testing")
