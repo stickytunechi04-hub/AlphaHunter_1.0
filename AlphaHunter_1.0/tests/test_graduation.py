@@ -40,7 +40,7 @@ class TestGraduation(unittest.TestCase):
         self.assertEqual(graduation.blockers(coin(address="NoSuffix111"), now=NOW), [])   # pumpswap: any mint
         cases = {"raydium non-pump": coin(address="Regular111", dex="raydium"),
                  "bonding curve": coin(dex="pumpfun"),
-                 "not fresh": coin(pair_created=int((NOW - 3 * 3600) * 1000)),
+                 "not fresh": coin(pair_created=int((NOW - 6 * 3600) * 1000)),
                  "liq": coin(liquidity=3_000),
                  "trades": coin(buys_1h=10, sells_1h=5),
                  "dumping": coin(price_change_5m=-30),
