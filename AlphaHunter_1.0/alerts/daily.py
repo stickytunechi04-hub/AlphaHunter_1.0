@@ -11,7 +11,7 @@ from datetime import datetime
 from alerts.commands import STATUS_WORDS, _pct
 from config import DAILY_SUMMARY_HOUR, DAILY_STATE_FILE
 
-NAMES = {"survivor": "Survivor", "wallets": "Smart Wallets", "wallets_one": "One Smart Wallet", "survivor_loose": "Survivor Loose", "survivor_v2": "Survivor v2 (test)",
+NAMES = {"survivor": "Survivor", "wallets": "Smart Wallets", "wallets_one": "One Smart Wallet", "survivor_loose": "Survivor Loose", "survivor_v2": "Survivor v2 (test)", "graduation": "Graduation (test)",
          "launch": "Launch"}
 
 
@@ -31,7 +31,7 @@ def build_summary(data, now=None):
         by = {}
         for a in signals:
             by.setdefault(a["strategy"], []).append(a)
-        for key in ("survivor", "survivor_v2", "wallets", "wallets_one", "survivor_loose", "launch"):
+        for key in ("survivor", "survivor_v2", "graduation", "wallets", "wallets_one", "survivor_loose", "launch"):
             group = by.get(key)
             if not group:
                 continue

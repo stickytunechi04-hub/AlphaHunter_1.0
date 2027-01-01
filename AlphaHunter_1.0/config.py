@@ -100,7 +100,20 @@ STRATEGY_NOTIFY = {
     "survivor": True,    # sent to Telegram, tagged SURVIVOR
     "survivor_loose": False,  # relaxed survivor rules, silent: collects data faster
     "survivor_v2": False,     # Dec 29 2026 candidate, silent paper test (see SURVIVOR_V2)
+    "graduation": False,      # Jan 2027: pump.fun coins right after graduating, silent paper test
 }
+
+# pump.fun GRADUATION test: a pump.fun coin whose bonding curve just filled and
+# moved to a real pool. Candidates: GeckoTerminal's newest Solana pools.
+GRADUATION = {
+    "dexes": ["pumpswap", "raydium"],   # DexScreener dexId of the real pool (substring match)
+    "max_pool_age_minutes": 60,         # pool created at graduation: only fresh ones
+    "min_liquidity": 10_000,
+    "min_trades_1h": 50,
+    "min_change_5m": -15,               # not crashing at this moment
+}
+GRAD_NEW_POOL_PAGES = 2                 # newest Solana pools, pages 1..N (20 a page)
+GRAD_REFRESH_SECONDS = 90               # re-read them this often (shares GECKO_CALLS_PER_MIN)
 
 SURVIVOR = {
     "min_age_hours": 72,          # 3 days: most rugs happen in the first hours

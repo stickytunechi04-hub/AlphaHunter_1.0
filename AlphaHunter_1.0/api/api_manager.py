@@ -5,7 +5,7 @@ AlphaHunter API Manager
 """
 
 from api.dexscreener import latest_profiles, market_data
-from api.geckoterminal import trending_addresses
+from api.geckoterminal import new_pool_addresses, trending_addresses
 from config import MAX_PAIRS
 
 MARKET_WORKERS = 4
@@ -43,6 +43,16 @@ def fetch_pairs():
                 addresses.append(address)
     except Exception as error:
         print(f"⚠ GeckoTerminal skipped: {error}")
+
+    # newest Solana pools: pump.fun graduations (silent graduation test)
+    try:
+        fresh = [a for a in new_pool_addresses() if a not in seen]
+        seen.update(fresh)
+        addresses += fresh
+        if fresh:
+            print(f"GeckoTerminal new pools: {len(fresh)} pump.fun coins")
+    except Exception as error:
+        print(f"⚠ GeckoTerminal new pools skipped: {error}")
 
     ########################################
     # Batched market lookups

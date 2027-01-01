@@ -19,6 +19,7 @@ STRATEGIES = [
     ("wallets", "Smart Wallets", "Coins bought by 2+ wallets with a proven record"),
     ("wallets_one", "One Smart Wallet", "Coins bought by just 1 proven wallet (test)"),
     ("survivor_v2", "Survivor v2 (test)", "Solana only, 7+ days old, sell at +30% or 6h (paper test)"),
+    ("graduation", "Graduation (test)", "pump.fun coins right after their curve fills and they move to a real pool (paper test)"),
     ("survivor_loose", "Survivor Loose", "Relaxed survivor rules (research)"),
     ("launch", "Launch", "Brand-new coins (research — proven losing)"),
 ]

@@ -20,7 +20,7 @@ Max ALERT_MAX_PER_TOKEN alerts per token.
 import html
 import json
 
-from strategies import survivor
+from strategies import graduation, survivor
 import os
 import time
 
@@ -143,6 +143,12 @@ class AlertManager:
 
         if self.strategy.startswith("survivor"):
             out = survivor.blockers(coin, rules=survivor.RULES[self.strategy])
+            if COPYCAT_BLOCK and self.copies(coin) > 1:
+                out.append(f"copycat name ({self.copies(coin)} tokens called {coin['symbol']})")
+            return out
+
+        if self.strategy == "graduation":
+            out = graduation.blockers(coin)
             if COPYCAT_BLOCK and self.copies(coin) > 1:
                 out.append(f"copycat name ({self.copies(coin)} tokens called {coin['symbol']})")
             return out

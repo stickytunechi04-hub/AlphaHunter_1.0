@@ -212,7 +212,7 @@ def report(history_file=None, now=None):
     out.append("")
     out.append("▸ buy-timing test (5-min price path; sell +20% from buy, else 6h after buying)")
     sets = [("Survivor", "survivor"), ("Surv+loose", ("survivor", "survivor_loose")),
-            ("Survivor v2", "survivor_v2"), ("Launch", "launch")]
+            ("Survivor v2", "survivor_v2"), ("Graduation", "graduation"), ("Launch", "launch")]
     for name, strat in sets:
         strat = (strat,) if isinstance(strat, str) else strat
         recs = tracker.unique_trades([r for r in tracker.records

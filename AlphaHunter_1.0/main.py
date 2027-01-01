@@ -117,7 +117,7 @@ def watch(scanner, notifier, interval, mode):
     managers = [
         AlertManager(notifier, mode=mode, safety=safety, strategy=name,
                      notify=STRATEGY_NOTIFY.get(name, False))
-        for name in ("survivor", "survivor_loose", "survivor_v2", "launch")
+        for name in ("survivor", "survivor_loose", "survivor_v2", "graduation", "launch")
     ]
     tracker = OutcomeTracker(notifier)
     rejections = {name: RejectionStats() for name in SURVIVOR_RULES}
@@ -234,12 +234,12 @@ def watch(scanner, notifier, interval, mode):
                 sent = manager.process(coins)
                 results.append((manager, sent))
                 label = {"survivor": "🏛 SURVIVOR", "survivor_loose": "🏛~ SURVIVOR-LOOSE",
-                         "survivor_v2": "🏛2 SURVIVOR-V2",
+                         "survivor_v2": "🏛2 SURVIVOR-V2", "graduation": "🎓 GRADUATION",
                          "launch": "🚀 LAUNCH"}.get(manager.strategy, manager.strategy)
                 quiet = "" if manager.notify else " (silent)"
                 print(f"[{stamp}] {label}: {len(sent)} alert(s){quiet}"
                       + (": " + ", ".join(c["symbol"] for c in sent) if sent else ""))
-                if manager.strategy not in ("survivor_loose", "survivor_v2"):   # keep the console readable
+                if manager.strategy not in ("survivor_loose", "survivor_v2", "graduation"):   # keep the console readable
                     show_candidates(manager, coins, sent, top=3)
 
                 for coin, result in manager.safety_log:

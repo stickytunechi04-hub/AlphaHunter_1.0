@@ -52,6 +52,49 @@ def token_address(pool):
     return token_id.split("_", 1)[1] or None
 
 
+NEW_POOLS_URL = "https://api.geckoterminal.com/api/v2/networks/solana/new_pools"
+_new = {"time": float("-inf"), "retry": float("-inf"), "addresses": [], "page": 0}
+
+
+def new_pool_addresses(now=None, get=None):
+    """pump.fun mints (…pump) among GeckoTerminal's newest Solana pools, for the
+    graduation test. One page per call (spread out), each page every GRAD_REFRESH_SECONDS.
+    The strategy itself checks (with DexScreener data) that the pool is a real post-curve pool."""
+
+    from config import GRAD_NEW_POOL_PAGES, GRAD_REFRESH_SECONDS
+    from api.gecko_limit import limiter, is_rate_limited
+
+    now = time.time() if now is None else now
+    get = get or requests.get
+    pages = _new.setdefault("pages", {})
+    page = _new["page"] % GRAD_NEW_POOL_PAGES + 1
+    last = pages.get(page, {}).get("time", float("-inf"))
+
+    if now - last >= GRAD_REFRESH_SECONDS and now >= _new["retry"] and limiter.take(now):
+        url = NEW_POOLS_URL + ("" if page == 1 else f"?page={page}")
+        try:
+            response = get(url, timeout=REQUEST_TIMEOUT, headers={"Accept": "application/json"})
+            response.raise_for_status()
+            found = []
+            for pool in response.json().get("data") or []:
+                address = token_address(pool)
+                if address and address.endswith("pump") and address not in found:
+                    found.append(address)
+            pages[page] = {"time": now, "addresses": found}
+            _new["page"] = page
+        except Exception as error:
+            _new["retry"] = now + 60
+            if is_rate_limited(error):
+                limiter.cooldown(now)
+
+    out = []
+    for p in sorted(pages):
+        for address in pages[p]["addresses"]:
+            if address not in out:
+                out.append(address)
+    return out
+
+
 def _error_kind(error):
 
     response = getattr(error, "response", None)
