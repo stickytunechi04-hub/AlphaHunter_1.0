@@ -104,16 +104,16 @@ STRATEGY_NOTIFY = {
 }
 
 # pump.fun GRADUATION test: a pump.fun coin whose bonding curve just filled and
-# moved to a real pool. Candidates: GeckoTerminal's newest Solana pools.
+# moved to a real pool. Candidates: GeckoTerminal's PumpSwap pools (newest + busiest).
 GRADUATION = {
     "dexes": ["pumpswap", "raydium"],   # DexScreener dexId of the real pool (substring match)
-    "max_pool_age_minutes": 60,         # pool created at graduation: only fresh ones
+    "max_pool_age_minutes": 240,        # pool created at graduation: first 4h (60m was too rare, Jan 1 check)
     "min_liquidity": 10_000,
     "min_trades_1h": 50,
     "min_change_5m": -15,               # not crashing at this moment
 }
-GRAD_NEW_POOL_PAGES = 2                 # newest Solana pools, pages 1..N (20 a page)
-GRAD_REFRESH_SECONDS = 90               # re-read them this often (shares GECKO_CALLS_PER_MIN)
+GRAD_PUMPSWAP_PAGES = 2                 # busiest PumpSwap pools, pages 1..N (20 a page)
+GRAD_REFRESH_SECONDS = 120              # re-read each list this often (shares GECKO_CALLS_PER_MIN)
 
 SURVIVOR = {
     "min_age_hours": 72,          # 3 days: most rugs happen in the first hours

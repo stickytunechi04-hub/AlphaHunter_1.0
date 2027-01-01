@@ -53,43 +53,63 @@ def token_address(pool):
 
 
 NEW_POOLS_URL = "https://api.geckoterminal.com/api/v2/networks/solana/new_pools"
-_new = {"time": float("-inf"), "retry": float("-inf"), "addresses": [], "page": 0}
+PUMPSWAP_BUSY_URL = "https://api.geckoterminal.com/api/v2/networks/solana/dexes/pumpswap/pools?sort=h24_tx_count_desc"
+_new = {"retry": float("-inf"), "page": 0, "pages": {}}
+
+
+def graduation_urls():
+    from config import GRAD_PUMPSWAP_PAGES
+    return [NEW_POOLS_URL] + [PUMPSWAP_BUSY_URL + ("" if n == 1 else f"&page={n}")
+                              for n in range(1, GRAD_PUMPSWAP_PAGES + 1)]
+
+
+def _dex(pool):
+    try:
+        return pool["relationships"]["dex"]["data"]["id"]
+    except (KeyError, TypeError):
+        return ""
 
 
 def new_pool_addresses(now=None, get=None):
-    """pump.fun mints (…pump) among GeckoTerminal's newest Solana pools, for the
-    graduation test. One page per call (spread out), each page every GRAD_REFRESH_SECONDS.
-    The strategy itself checks (with DexScreener data) that the pool is a real post-curve pool."""
+    """Coins with a PumpSwap pool (= pump.fun graduations), for the graduation test:
+    the newest Solana pools that are on PumpSwap, plus the busiest PumpSwap pools
+    (fresh graduations trade the most). One list per call, each every GRAD_REFRESH_SECONDS.
+    The strategy checks pool age and size with DexScreener data."""
 
-    from config import GRAD_NEW_POOL_PAGES, GRAD_REFRESH_SECONDS
+    from config import GRAD_REFRESH_SECONDS
     from api.gecko_limit import limiter, is_rate_limited
 
     now = time.time() if now is None else now
     get = get or requests.get
+    urls = graduation_urls()
     pages = _new.setdefault("pages", {})
-    page = _new["page"] % GRAD_NEW_POOL_PAGES + 1
-    last = pages.get(page, {}).get("time", float("-inf"))
+    i = _new["page"] % len(urls)
+    url = urls[i]
 
-    if now - last >= GRAD_REFRESH_SECONDS and now >= _new["retry"] and limiter.take(now):
-        url = NEW_POOLS_URL + ("" if page == 1 else f"?page={page}")
+    if (now - pages.get(url, {}).get("time", float("-inf")) >= GRAD_REFRESH_SECONDS
+            and now >= _new["retry"] and limiter.take(now)):
         try:
             response = get(url, timeout=REQUEST_TIMEOUT, headers={"Accept": "application/json"})
             response.raise_for_status()
             found = []
             for pool in response.json().get("data") or []:
+                if url == NEW_POOLS_URL and _dex(pool) != "pumpswap":
+                    continue                      # bonding-curve / other pools: not graduated
                 address = token_address(pool)
-                if address and address.endswith("pump") and address not in found:
+                if address and address not in found:
                     found.append(address)
-            pages[page] = {"time": now, "addresses": found}
-            _new["page"] = page
+            pages[url] = {"time": now, "addresses": found}
+            _new["page"] = i + 1
         except Exception as error:
             _new["retry"] = now + 60
             if is_rate_limited(error):
                 limiter.cooldown(now)
+    elif now - pages.get(url, {}).get("time", float("-inf")) < GRAD_REFRESH_SECONDS:
+        _new["page"] = i + 1
 
     out = []
-    for p in sorted(pages):
-        for address in pages[p]["addresses"]:
+    for u in urls:
+        for address in pages.get(u, {}).get("addresses", []):
             if address not in out:
                 out.append(address)
     return out

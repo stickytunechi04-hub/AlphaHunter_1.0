@@ -8,8 +8,8 @@ to a real pool (PumpSwap, or Raydium for older ones). That is a NEW kind of
 signal for this bot: a fresh, real pool of a coin that already attracted enough
 buyers to fill the curve. Many still dump right after; this test measures it.
 
-Candidates come from GeckoTerminal's newest Solana pools (api/geckoterminal.py
-new_pool_addresses); market data from DexScreener like every other coin.
+Candidates come from GeckoTerminal's PumpSwap pools, newest and busiest
+(api/geckoterminal.py new_pool_addresses); market data from DexScreener.
 Rules: config.GRADUATION.
 """
 
@@ -38,12 +38,15 @@ def blockers(coin, now=None, rules=None):
 
     if coin.get("chain") != "solana":
         out.append("not solana")
-    if not is_pump_mint(coin):
-        out.append("not a pump.fun coin")
-
+    # PumpSwap pools are where pump.fun coins graduate to (many mints don't end in "pump");
+    # older graduations went to Raydium: accept those only for ...pump mints
     dex = str(coin.get("dex") or "").lower()
-    if not any(d in dex for d in R["dexes"]):
-        out.append(f"still on bonding curve / other dex ({dex or '?'})")
+    if "pumpswap" in dex:
+        pass
+    elif any(d in dex for d in R["dexes"]) and is_pump_mint(coin):
+        pass
+    else:
+        out.append(f"not a graduated pump.fun pool ({dex or '?'})")
 
     age = pool_age_minutes(coin, now)
     if age is None or age > R["max_pool_age_minutes"]:
