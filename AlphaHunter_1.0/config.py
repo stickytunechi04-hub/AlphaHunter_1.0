@@ -245,6 +245,9 @@ PUBLIC_ANALYTICS_TOKEN = None
 REAL_TRADES_FILE = "real_trades.json"
 REAL_LOSS_LIMIT = 10               # $: learning mode (Dec 30 2026): buys refused once real losses reach this
 REAL_MAX_STAKE = 3                 # $ per trade in learning mode (warning only)
+TRADE_TAKE_PROFIT = 20             # %: phone app Trade card + "🎯 SELL NOW" ping for your real trades
+TRADE_HOLD_HOURS = 6               # hours: "⏰ sell now" ping, win or lose
+TRADE_ALERT_FRESH_HOURS = 2        # Trade card offers a Survivor alert to buy only this long after it fired
 
 # ---- Phone app (python main.py --phone-setup; PIN lives in .env as PHONE_PIN) ----
 PHONE_PORT = 8060

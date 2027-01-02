@@ -71,8 +71,9 @@ class Journal:
 
     # -- actions ---------------------------------------------------------
 
-    def buy(self, symbol, spent, now=None):
-        """Returns (ok, message)."""
+    def buy(self, symbol, spent, now=None, address=None, price=None, chain=None):
+        """Returns (ok, message). address/price/chain (optional, from the phone Trade card)
+        let the bot watch the trade and ping at +20% / 6h."""
 
         now = time.time() if now is None else now
         symbol = str(symbol or "").strip()
@@ -89,13 +90,21 @@ class Journal:
                            "No new trades. Check the results with Claude before doing anything else.")
 
         tid = max([t["id"] for t in self.trades], default=0) + 1
-        self.trades.append({"id": tid, "symbol": symbol.upper(), "spent": round(spent, 2),
-                            "bought": now, "received": None, "sold": None})
+        others = self.open()
+        trade = {"id": tid, "symbol": symbol.upper(), "spent": round(spent, 2),
+                 "bought": now, "received": None, "sold": None}
+        if address:
+            trade.update(address=str(address), chain=chain or "solana")
+        if price:
+            trade["price"] = float(price)
+        self.trades.append(trade)
         self._save()
 
         msg = f"✅ Trade #{tid} logged: spent ${spent:.2f} on {symbol.upper()}."
         if self.max_stake and spent > self.max_stake:
             msg += f"\n⚠ That is more than the agreed ${self.max_stake:g} per trade."
+        if others:
+            msg += f"\n⚠ You already have {len(others)} open trade(s). The rule is one at a time."
         msg += f"\n   When you sell:  python main.py --sold {tid} <dollars you got back>"
         return True, msg
 
@@ -131,6 +140,16 @@ class Journal:
             msg += (f"\n🛑 STOP — real losses reached your ${self.loss_limit:g} limit. "
                     "No new trades until we review.")
         return True, msg
+
+    def mark(self, tid, **fields):
+        """Save extra fields on a trade (e.g. which sell pings were sent). Re-reads the file first."""
+
+        self.trades = self._load()
+        trade = next((t for t in self.trades if t["id"] == tid), None)
+        if trade:
+            trade.update(fields)
+            self._save()
+        return trade is not None
 
     def delete(self, which):
         """Remove a mistaken entry by trade number."""

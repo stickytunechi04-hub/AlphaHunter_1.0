@@ -168,6 +168,8 @@ def watch(scanner, notifier, interval, mode):
 
     from alerts.daily import DailySummary
     daily = DailySummary(notifier.send)
+    from core.trade_watch import TradeWatch
+    trade_watch = TradeWatch(notifier.send)
 
     from dashboard.publish import AutoPublisher
     publisher = AutoPublisher()
@@ -295,6 +297,13 @@ def watch(scanner, notifier, interval, mode):
                     print(f"[{stamp}] ⚠ Wallet test skipped: {error}")
 
             lap("wallet test")
+
+            # your REAL open trades: ping once at +20% and once at 6h (never breaks scanning)
+            try:
+                for msg in trade_watch.check():
+                    print(f"[{stamp}] 📲 " + msg.splitlines()[0])
+            except Exception as error:
+                print(f"[{stamp}] ⚠ Trade watch skipped: {error}")
 
             try:
                 if daily.maybe_send():

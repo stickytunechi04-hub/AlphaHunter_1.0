@@ -11,7 +11,8 @@ Safety:
   * only answers devices on your own network (private addresses)
   * PIN required; 5 wrong PINs locks that device out for 15 minutes
   * it can only log trades in your journal — it never trades, never sends
-    money and never shows .env / tokens
+    money and never shows .env / tokens. The Trade card's BUY / SELL buttons
+    only OPEN Phantom on the right coin; you confirm every trade in Phantom.
 """
 
 import hashlib
@@ -63,7 +64,40 @@ def lan_ip():
         s.close()
 
 
-def app_data(history_file, wallet_file, journal_path, info=None, now=None):
+def trade_card(recent, journal, now, fetch=None):
+    """The simple Trade card: one alert to buy (or why not), and your open trades with live % and targets."""
+
+    from config import TRADE_ALERT_FRESH_HOURS
+    from core import trade_watch
+
+    open_trades = journal.open()
+    live = {}
+    watched = [t["address"] for t in open_trades if t.get("address")]
+    if watched:
+        try:
+            live = trade_watch.prices(watched, fetch)
+        except Exception:
+            live = {}
+    opened = [dict(t, **trade_watch.plan(t, live.get(t.get("address")), now)) for t in open_trades]
+
+    traded = {t.get("address") for t in journal.trades}
+    fresh = [a for a in recent if a["chain"] == "solana" and a["address"] not in traded
+             and now - a["time"] <= TRADE_ALERT_FRESH_HOURS * 3600]
+    alert, wait = None, None
+    if journal.limit_hit():
+        wait = "🛑 Loss limit reached — no new trades."
+    elif opened:
+        wait = "One trade at a time — finish the open trade first."
+    elif not fresh:
+        wait = "No fresh 🏛 Survivor alert right now. Nothing to buy — wait for the ntfy ping."
+    else:
+        a = fresh[0]
+        alert = {"symbol": a["symbol"], "address": a["address"], "chain": a["chain"], "time": a["time"],
+                 "note": a.get("note", ""), **trade_watch.phantom_links(a["address"])}
+    return {"alert": alert, "wait": wait, "open": opened, "stake": journal.max_stake}
+
+
+def app_data(history_file, wallet_file, journal_path, info=None, now=None, fetch=None):
     """Everything the phone screen shows, in one JSON object."""
 
     from dashboard import data
@@ -105,7 +139,8 @@ def app_data(history_file, wallet_file, journal_path, info=None, now=None):
                "trades": list(reversed(j.trades))[:50]}
 
     return {"now": now, "data_updated": built["data_updated"], "cost_pct": built["cost_pct"],
-            "bot": bot, "survivor": survivor, "survivor_v2": survivor_v2, "recent": recent, "journal": journal}
+            "bot": bot, "survivor": survivor, "survivor_v2": survivor_v2, "recent": recent, "journal": journal,
+            "trade": trade_card(recent, j, now, fetch)}
 
 
 def check_text(address, check=None):
@@ -134,6 +169,7 @@ class PhoneHandler(BaseHTTPRequestHandler):
     wallet_file = WALLET_FILE
     journal_path = REAL_TRADES_FILE
     info = None
+    price_fetch = None   # tests replace the DexScreener call
     failed = {}          # ip -> [count, locked_until]
     lock = threading.Lock()
 
@@ -215,7 +251,7 @@ class PhoneHandler(BaseHTTPRequestHandler):
                 return self._send({"error": "login"}, status=401)
             try:
                 return self._send(app_data(self.history_file, self.wallet_file,
-                                           self.journal_path, self.info))
+                                           self.journal_path, self.info, fetch=self.price_fetch))
             except Exception as error:
                 return self._send({"error": str(error)}, status=500)
         self._send("not found", "text/plain", 404)
@@ -252,7 +288,18 @@ class PhoneHandler(BaseHTTPRequestHandler):
         from core.journal import Journal
         journal = Journal(path=self.journal_path)
         if path == "/api/buy":
-            ok, msg = journal.buy(str(body.get("symbol", "")).strip(), body.get("dollars"))
+            address = str(body.get("address") or "").strip() or None
+            price = None
+            if address:
+                from core.trade_watch import prices
+                try:
+                    price = prices([address], self.price_fetch).get(address)
+                except Exception:
+                    price = None
+            ok, msg = journal.buy(str(body.get("symbol", "")).strip(), body.get("dollars"),
+                                  address=address, price=price)
+            if ok and address and not price:
+                msg += "\n⚠ Couldn't read the price now, so no +20% ping for this one. Watch Phantom."
         elif path == "/api/delete":
             ok, msg = journal.delete(str(body.get("trade", "")).strip())
         elif path == "/api/sell":

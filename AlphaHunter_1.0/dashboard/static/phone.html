@@ -30,9 +30,16 @@
  details.card summary::-webkit-details-marker{display:none}
  details.card ol{margin:8px 0 0;padding-left:20px}details.card li{margin:6px 0}
  details.card .rule{color:var(--amber);font-weight:600}
+ .bigbtn{display:block;width:100%;text-align:center;text-decoration:none;font-size:20px;font-weight:800;padding:16px;border-radius:14px;margin-top:10px}
+ .bigbtn.buy{background:var(--green);color:#0b0e14}.bigbtn.sell{background:var(--red);color:#fff}.bigbtn.log{background:#232b3b;color:var(--text);font-size:16px;padding:12px}
+ .bigbtn.pulse{animation:pulse 1.2s infinite}@keyframes pulse{50%{opacity:.6}}
+ .targets{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.targets div{background:#0b0e14;border:1px solid var(--line);border-radius:12px;padding:9px;text-align:center}
+ .targets b{display:block;font-size:18px}
 </style></head><body>
 
 <header><img src="/icon.svg" alt=""><b>AlphaHunter</b><span class="pill" id="bot"><span class="dot"></span>…</span></header>
+
+<div class="card" id="trade" style="border-color:var(--violet)"><h2>💸 Trade</h2><div class="muted">Loading…</div></div>
 
 <div class="card" id="surv"><h2>🏛 Survivor strategy</h2><div class="muted">Loading…</div></div>
 <div class="card" id="v2"><h2>🏛2 Survivor v2 — paper test</h2><div class="muted">Loading…</div></div>
@@ -40,10 +47,10 @@
  <ol>
   <li class="rule">⛓ Solana coins only. Skip alerts on Ethereum, Base, BSC and others: selling there needs extra coins for fees (your WFRAX got stuck this way). In Phantom, check the coin shows the Solana logo, not ◆.</li>
   <li><b>Only 🏛 SURVIVOR alerts.</b> Ignore everything else (Trending, Perps, Predict, other alerts).</li>
-  <li><b>Buy:</b> tap <b>Copy</b> below → Phantom → Search → <b>paste the address</b> (never the name) → Buy → check the name → slide. Then <b>Log buy</b> here.</li>
+  <li><b>Buy:</b> use the <b>💸 Trade</b> card at the top: 🟢 BUY opens Phantom on the right coin → type $3 → check the name → slide. Then <b>I bought — log it</b>.</li>
   <li><b>Stake:</b> <span class="rule">Learning mode: $3 per trade. Never more until Survivor v2 is proven.</span> Keep ~$2 of SOL for fees.</li>
   <li><b>Sell</b> at the first of: <span class="rule">🎯 "hit +20%"</span> message, or <span class="rule">⏰ 6 hours</span> (the "SELL now" message). No holding longer.</li>
-  <li><b>Sell:</b> Phantom → coin → Sell → 100% → slide. Then tap <b>Sold</b> here and enter the $ that came back.</li>
+  <li><b>Sell:</b> when the 🎯 or ⏰ ping comes: Trade card → 🔴 SELL in Phantom → 100% → slide. Then <b>I sold — log it</b> with the $ that came back.</li>
   <li><b>One trade at a time.</b> Never raise the stake after a loss.</li>
   <li class="rule">🛑 $10 total loss limit — at STOP, no more trades until reviewed.</li>
   <li>🔒 Never share your 12 words. Nobody real will ever ask for them.</li>
@@ -94,7 +101,7 @@ async function load() {
   if (r.status === 401) return location.reload();
   D = await r.json();
   if (D.error) { $('surv').innerHTML = '<h2>Error</h2><div class="red">' + esc(D.error) + '</div>'; return; }
-  drawBot(); drawSurv(); drawV2(); drawJournal(); drawAlerts();
+  drawBot(); drawTrade(); drawSurv(); drawV2(); drawJournal(); drawAlerts();
 }
 
 function drawBot() {
@@ -102,6 +109,48 @@ function drawBot() {
   if (!b) { el.innerHTML = '<span class="dot"></span>status unknown'; return; }
   el.innerHTML = b.ok ? '<span class="dot ok"></span>running · ' + esc(ago(b.last_scan, D.now))
                       : '<span class="dot bad"></span>not scanning · ' + esc(ago(b.last_scan, D.now));
+}
+
+const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+const phLink = x => mobile ? x.phone : x.pc;
+
+function drawTrade() {
+  const T = D.trade, el = $('trade');
+  let h = '<h2>💸 Trade</h2>';
+  if (!T) { el.innerHTML = h + '<div class="muted">–</div>'; return; }
+  for (const t of T.open) {
+    const p = t.pct, hot = t.sell;
+    h += '<div style="font-size:20px;font-weight:800">' + esc(t.symbol) + ' <span class="tag">open</span></div>' +
+      (p != null ? '<div class="big ' + cls(p) + '">' + (p > 0 ? '+' : '') + p + '% <span class="small muted">≈ $' + t.value.toFixed(2) + ' (paid $' + t.spent.toFixed(2) + ')</span></div>'
+                 : '<div class="muted small">Live price unavailable — check Phantom.</div>') +
+      '<div class="targets"><div><span class="small muted">🎯 Sell when worth</span><b>$' + t.target_value.toFixed(2) + '</b><span class="small muted">+' + t.take_profit + '%</span></div>' +
+      '<div><span class="small muted">⏰ Sell by</span><b class="' + (t.late ? 'red' : '') + '">' + hhmm(t.deadline) + '</b><span class="small muted">win or lose</span></div></div>' +
+      (hot ? '<div class="red" style="font-weight:800;margin-top:10px;font-size:17px">' + (t.late ? '⏰ Time is up — SELL NOW' : '🎯 Target hit — SELL NOW') + '</div>'
+           : '<div class="muted small" style="margin-top:10px">Nothing to do. You get a ping when it is time to sell.</div>') +
+      (t.phone ? '<a class="bigbtn sell' + (hot ? ' pulse' : '') + '" href="' + esc(phLink(t)) + '" target="_blank" rel="noopener">🔴 SELL in Phantom</a>' : '') +
+      '<div class="small muted" style="margin-top:6px">In Phantom: choose 100% → check the name → slide. Then:</div>' +
+      '<button class="bigbtn log" onclick="sell(' + t.id + ')">✍ I sold — log it</button>';
+  }
+  if (T.alert) {
+    const a = T.alert;
+    h += '<div style="font-size:22px;font-weight:800">🏛 ' + esc(a.symbol) + '</div>' +
+      '<div class="small muted">Survivor alert ' + esc(ago(a.time, D.now)) + ' · Solana · ✅ passed the rug check</div>' +
+      '<a class="bigbtn buy" href="' + esc(phLink(a)) + '" target="_blank" rel="noopener">🟢 BUY $' + T.stake + ' in Phantom</a>' +
+      '<div class="small muted" style="margin-top:6px">Phantom opens on this coin. Type <b>$' + T.stake + '</b> → check the name is <b>' + esc(a.symbol) + '</b> → slide. Then come back:</div>' +
+      '<button class="bigbtn log" onclick="logBuy()">✍ I bought — log it</button>' +
+      '<div class="small muted" style="margin-top:8px">Then the app watches it for you: 🎯 ping at +20%, ⏰ ping at 6h.</div>';
+  } else if (T.wait) {
+    h += (T.open.length ? '<div class="small muted" style="margin-top:10px">' : '<div style="font-size:16px">') + esc(T.wait) + '</div>';
+  }
+  el.innerHTML = h;
+}
+
+async function logBuy() {
+  const a = D.trade.alert; if (!a) return;
+  const v = prompt('How many $ did you spend on ' + a.symbol + '?', String(D.trade.stake));
+  if (v == null || v.trim() === '') return;
+  const d = await post('/api/buy', {symbol: a.symbol, dollars: v, address: a.address});
+  alert(d.msg.replace(/\n.*python main\.py.*$/m, '')); load();
 }
 
 function drawSurv() {
