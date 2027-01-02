@@ -37,6 +37,13 @@ class TestAlertManager(unittest.TestCase):
         self.assertEqual(len(self.m.process([coin()], now=1000)), 1)
         self.assertEqual(len(self.m.process([coin()], now=1060)), 0)
 
+    def test_other_chains_tracked_but_not_pinged(self):
+        bsc = dict(coin("B1"), chain="bsc")
+        sent = self.m.process([bsc, coin("S1")], now=1000)
+        self.assertEqual(len(sent), 2)                          # both tracked as alerts
+        self.assertEqual([c["notified"] for c in sent], [False, True])
+        self.assertEqual(len(self.n.messages), 1)               # only the Solana one pinged
+
     def test_thresholds(self):
         self.assertEqual(self.m.process([coin(score=50), coin("B", risk=25)], now=1), [])
 

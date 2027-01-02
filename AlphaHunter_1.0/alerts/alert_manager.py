@@ -36,6 +36,7 @@ from config import (
     ALERT_REPEATS,
     COPYCAT_WINDOW_HOURS,
     COPYCAT_BLOCK,
+    NOTIFY_CHAINS,
     ALERT_COOLDOWN,
     ALERT_MAX_PER_SCAN,
     ALERT_STATE_FILE,
@@ -280,12 +281,14 @@ class AlertManager:
                                             "; ".join(result.reasons[:2])))
                     continue
 
-            coin = dict(coin, alert_reason=reason, strategy=self.strategy, notified=self.notify,
+            # phone pings only for chains you can trade (others are still tracked as paper alerts)
+            ping = self.notify and (not NOTIFY_CHAINS or coin.get("chain") in NOTIFY_CHAINS)
+            coin = dict(coin, alert_reason=reason, strategy=self.strategy, notified=ping,
                         safety_note=result.note if self.safety is not None else "")
 
             delivered = (
                 self.notifier.send(format_alert(coin, reason))
-                if self.notify and self.notifier is not None
+                if ping and self.notifier is not None
                 else True                     # silent paper alert
             )
 

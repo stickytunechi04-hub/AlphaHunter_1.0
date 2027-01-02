@@ -102,6 +102,9 @@ STRATEGY_NOTIFY = {
     "survivor_v2": False,     # Dec 29 2026 candidate, silent paper test (see SURVIVOR_V2)
     "graduation": False,      # Jan 2027: pump.fun coins right after graduating, silent paper test
 }
+# phone pings only for these chains (Jan 2 2027: a BSC Survivor alert got bought by mistake;
+# selling off-Solana needs extra fee coins). Other chains are still tracked silently.
+NOTIFY_CHAINS = ["solana"]
 
 # pump.fun GRADUATION test: a pump.fun coin whose bonding curve just filled and
 # moved to a real pool. Candidates: GeckoTerminal's PumpSwap pools (newest + busiest).
